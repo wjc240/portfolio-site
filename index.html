@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>投资决策系统 · 持仓看板</title>
+<style>
+:root{
+ --bg:#f4f6f9;--panel:#fff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;
+ --navy:#16324f;--navy2:#21486f;--up:#d92f2f;--down:#16a34a;--warn:#e07b39;--accent:#2563eb;
+ --sh:0 2px 10px rgba(20,40,70,.07);
+}
+ *{box-sizing:border-box;margin:0;padding:0}
+#ftbl th:first-child,#ftbl td:first-child{white-space:nowrap;min-width:56px}
+#ftbl th:nth-child(2),#ftbl td:nth-child(2){min-width:96px}
+body{font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6;padding-bottom:60px}
+.wrap{max-width:1360px;margin:0 auto;padding:0 22px}
+header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:26px 0 22px}
+header .wrap{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+h1{font-size:25px;font-weight:700;letter-spacing:.5px}
+header .sub{font-size:12px;color:#bcd0e4;margin-top:6px}
+.hmeta{font-size:12px;color:#9db8d2;text-align:right}
+.hmeta b{color:#fff}
+nav{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(20,40,70,.05)}
+nav .wrap{display:flex;gap:2px;overflow-x:auto}
+nav a{padding:12px 16px;font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}
+nav a:hover{color:var(--navy);background:#f8fafc}
+nav a.on{color:var(--navy);font-weight:700;border-bottom-color:var(--accent)}
+section{padding-top:26px}
+.stitle{font-size:18px;font-weight:700;color:var(--navy);margin-bottom:14px;padding-left:11px;border-left:4px solid var(--accent)}
+.stitle small{font-size:12px;color:var(--muted);font-weight:400;margin-left:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent)}
+.kpi.hot::before{background:var(--warn)}
+.kpi .lbl{font-size:12px;color:var(--muted)}
+.kpi .val{font-size:25px;font-weight:800;color:var(--navy);margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:11px;color:var(--muted);margin-top:3px}
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;box-shadow:var(--sh)}
+.panel h3{font-size:15px;color:var(--navy);margin-bottom:14px}
+.abar{margin:9px 0;font-size:13px;display:flex;align-items:center;gap:10px}
+.abar .nm{width:120px;flex:none;color:#334155}
+.abar .tr{flex:1;background:#eef2f7;border-radius:5px;height:20px;overflow:hidden}
+.abar .fl{height:100%;border-radius:5px;background:var(--accent);transition:width .5s}
+.abar .vv{width:112px;text-align:right;font-variant-numeric:tabular-nums;color:#334155;font-weight:600}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input,.toolbar select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:var(--ink)}
+.toolbar input{min-width:210px}
+.toolbar .cnt{margin-left:auto;font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:12.5px}
+.tblwrap{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:auto;box-shadow:var(--sh)}
+th{background:var(--navy);color:#fff;padding:10px 9px;text-align:left;white-space:nowrap;position:sticky;top:0;z-index:2;font-weight:600;cursor:pointer;user-select:none}
+th:hover{background:var(--navy2)}
+td{padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:hover{background:#f8fafc}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--up);font-weight:700}.down{color:var(--down);font-weight:700}
+/* 账户盈亏：金额与比例同一行，比例小字次要色 */
+.pnl-cell{white-space:nowrap}.pnl-cell .pv{font-variant-numeric:tabular-nums}.pnl-cell .pr{font-size:11px;opacity:.72;font-weight:600;margin-left:5px}
+.mini{display:inline-block;height:6px;border-radius:3px;background:var(--accent);vertical-align:middle;margin-left:6px;opacity:.8}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;background:#eef2f7;color:#475569}
+.tag.ok{background:#e7f7ec;color:#15803d}.tag.warn{background:#fef0e4;color:#b45309}
+.tag.cap{background:#fde8e8;color:#b91c1c;font-weight:700}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:13px}
+.scard{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:9px;padding:14px 16px;box-shadow:var(--sh)}
+.scard.warn{border-left-color:var(--warn)}
+.scard.over{border-left-color:var(--up)}
+.scard h4{font-size:15px;color:var(--navy);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.scard .big{font-size:22px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.scard .meta{font-size:12px;color:var(--muted)}
+.scard .desc{font-size:12px;color:#475569;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.pbar{height:7px;background:#eef2f7;border-radius:4px;margin-top:9px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.pbar i.warn{background:var(--warn)}.pbar i.over{background:var(--up)}
+.matrix td{padding:7px 5px;text-align:center;font-size:11px;border:1px solid #eef2f7;color:#475569}
+.matrix th{padding:8px 5px;text-align:center;font-size:11px;position:static}
+.matrix td.nm,.matrix th.nm{text-align:left;min-width:80px;position:sticky;left:0;z-index:1;background:#f8fafc;font-weight:700;color:var(--navy)}
+.matrix td.tot{background:#eef4fa;font-weight:700;color:var(--navy)}
+.notes{background:#fff;border:1px solid var(--line);border-radius:9px;padding:16px 18px;box-shadow:var(--sh)}
+.notes ol{margin-left:18px;font-size:12.5px;color:#475569}
+.notes li{margin:5px 0}
+.ret-top{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+.ret-card{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);
+ border-radius:10px;padding:15px 18px;box-shadow:var(--sh)}
+.ret-card.wife{border-left-color:#7c3aed}
+.ret-card h4{font-size:14px;color:var(--navy);margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.ret-card h4 span{font-size:11px;font-weight:400;color:var(--muted)}
+.ret-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.ret-grid.short{grid-template-columns:repeat(2,1fr)}
+.ret-cell{background:#f8fafc;border-radius:7px;padding:9px 10px;text-align:center}
+.ret-cell .l{font-size:11px;color:var(--muted)}
+.ret-cell .v{font-size:18px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
+.ret-cell .d{font-size:10px;color:var(--muted);margin-top:2px}
+.ret-cell .t{font-size:10px;color:var(--muted);margin-top:3px;border-top:1px dashed var(--line);padding-top:3px}
+@media(max-width:640px){.ret-top{grid-template-columns:1fr;gap:9px}.ret-card{padding:12px 13px}
+ .ret-grid{grid-template-columns:repeat(2,1fr)}
+ .ret-cell .v{font-size:15px}.ret-cell{padding:7px 5px}
+ #rettbl{font-size:10.5px}#rettbl th,#rettbl td{padding:6px 3px;white-space:nowrap}}
+.scroll{max-height:520px;overflow:auto}
+.csub{display:none}
+footer{text-align:center;color:#94a3b8;font-size:12px;margin-top:34px;border-top:1px solid var(--line);padding-top:18px}
+@media(max-width:900px){.two{grid-template-columns:1fr}.kpi .val{font-size:21px}}
+
+/* ===== 手机适配：整体尺寸收敛 ===== */
+@media(max-width:768px){
+ .wrap{padding:0 14px}
+ header{padding:17px 0 15px}
+ h1{font-size:19px;letter-spacing:.2px}
+ header .sub{font-size:10.5px;margin-top:4px}
+ .hmeta{text-align:left;margin-top:9px;font-size:10.5px;line-height:1.5}
+ .hmeta b{word-break:break-all}
+ nav a{padding:10px 11px;font-size:12px}
+ section{padding-top:17px}
+ .stitle{font-size:15px;padding-left:9px;border-left-width:3px;margin-bottom:10px}
+ .stitle small{display:block;margin:2px 0 0;font-size:10.5px;font-weight:400}
+ .kpis{grid-template-columns:repeat(2,1fr);gap:8px}
+ .kpi{padding:11px 12px;border-radius:9px}
+ .kpi::before{width:3px}
+ .kpi .lbl{font-size:10.5px}
+ .kpi .val{font-size:17px;margin-top:2px}
+ .kpi .sub{font-size:9.5px;line-height:1.35}
+ .two{gap:11px;margin-top:11px}
+ .panel{padding:13px}
+ .panel h3{font-size:13.5px;margin-bottom:10px}
+ .abar{display:grid;grid-template-columns:1fr auto;grid-template-areas:"nm vv" "tr tr";
+  gap:3px 8px;font-size:11.5px;margin:9px 0}
+ .abar .nm{grid-area:nm;width:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .abar .vv{grid-area:vv;width:auto;font-size:11.5px;text-align:right;white-space:nowrap}
+ .abar .tr{grid-area:tr;height:14px;width:100%}
+ .toolbar{gap:7px}
+ .toolbar input{min-width:0;flex:1 1 100%;font-size:12.5px}
+ .toolbar select{flex:1 1 calc(50% - 4px);min-width:0;font-size:12.5px}
+ .toolbar .cnt{flex:1 1 100%;margin-left:0}
+ .sgrid{grid-template-columns:1fr;gap:10px}
+ .scard{padding:12px 13px}
+ .scard .big{font-size:19px}
+ .scard .desc{font-size:11px}
+ .scroll{max-height:400px}
+ .notes{padding:13px}
+ .notes ol{font-size:11.5px;margin-left:15px}
+ footer{font-size:11px;margin-top:24px}
+ table{font-size:11.5px}
+ th,td{padding:7px 7px}
+}
+
+/* 同族汇总在手机上保持表格形态（比卡片更直观），5列按比例压窄 */
+@media(max-width:900px){
+ #ftbl{table-layout:fixed;width:100%;font-size:10.5px}
+ #ftbl th,#ftbl td{padding:6px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #ftbl th:first-child,#ftbl td:first-child{min-width:0!important;width:15%!important;white-space:normal;line-height:1.25}
+ #ftbl th:nth-child(2),#ftbl td:nth-child(2){min-width:0!important;width:27%!important;white-space:normal;line-height:1.25}
+ #ftbl th:nth-child(3),#ftbl td:nth-child(3){width:24%}
+ #ftbl th:nth-child(4),#ftbl td:nth-child(4){width:15%}
+ #ftbl th:nth-child(5),#ftbl td:nth-child(5){width:19%}
+}
+
+/* ===== 手机/平板适配：宽表格改为卡片堆叠（不再横滑） ==== */
+@media(max-width:900px){
+ .cwrap{background:transparent;border:0;box-shadow:none;overflow:visible;max-height:none}
+ table.cards,table.cards tbody{display:block;width:100%;font-size:12.5px}
+ table.cards thead{display:none}
+ table.cards tr{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);
+  border-radius:10px;padding:11px 13px;margin-bottom:9px;box-shadow:var(--sh)}
+ table.cards tr:hover{background:#fff}
+ table.cards td{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  border:0;padding:2.5px 0;white-space:normal;text-align:right;line-height:1.5}
+ table.cards td::before{content:attr(data-l);flex:none;color:var(--muted);font-size:11px;text-align:left;font-weight:400}
+ table.cards td.c-title{order:-1;display:block;font-size:14.5px;font-weight:700;color:var(--navy);
+  text-align:left;border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:5px;white-space:normal}
+ table.cards td.c-title::before{display:none}
+ table.cards td.c-title .csub{display:block;font-size:11px;font-weight:400;color:var(--muted);margin-top:1px}
+ table.cards td.c-hide{display:none}
+ table.cards td:empty{display:none}
+ table.cards td .mini{display:none}
+ /* 长文本字段：字段名在上、正文换行左对齐 */
+ table.cards td.c-long{display:block;text-align:left;padding-top:5px;margin-top:3px;
+  border-top:1px dashed #eef2f7;color:#475569;font-size:11.5px;line-height:1.55}
+ table.cards td.c-long::before{display:block;font-size:10.5px;color:var(--muted);margin-bottom:1px}
+ /* 空单元格彻底隐藏（放在最后以覆盖 c-long） */
+ table.cards td:empty,table.cards td.c-long:empty{display:none}
+}
+@media print{nav{display:none}body{background:#fff}.panel,.kpi,.tblwrap,.scard,.notes{box-shadow:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <div><h1>投资决策系统 · 持仓看板</h1><div class="sub">第五版统一持仓报表 · 打开时自动抓最新行情 · 快照生成于 <span id="gen"></span></div></div>
+ <div class="hmeta">数据源 <b>投资决策系统_第五版_统一持仓报表.xlsx</b><br><span id="liveStatus">行情刷新中…</span></div>
+</div></header>
+<nav><div class="wrap">
+ <a href="#overview" class="on">总览</a><a href="#returns">区间收益</a><a href="#holdings">持仓明细</a><a href="#strategy">策略配置</a>
+ <a href="#family">同族汇总</a><a href="#rebalance">调仓追踪</a><a href="#rules">纪律与提醒</a>
+ <a href="#logs">交易与日志</a><a href="#other">观察池 / 逻辑卡</a>
+</div></nav>
+<div class="wrap">
+
+<section id="overview"><div class="stitle">总览 <small id="asof"></small></div>
+ <div class="kpis" id="kpis"></div>
+ <div class="two">
+  <div class="panel"><h3>账户市值分布</h3><div id="acctbars"></div>
+   <div class="tblwrap cwrap" style="margin-top:12px"><table id="acctpnltbl" class="cards"></table></div>
+   <div class="notes" style="margin-top:8px;font-size:11px;color:#64748b">盈亏额 = 持仓浮动（数量 ×〔现价 − 基准价〕）+ 区间内已卖出实现的盈亏；盈亏比例 = 盈亏额 ÷ 基准市值（含已卖出部分），与「区间收益」口径一致。东财与老婆账户当日盈亏按券商口径只统计场内标的（场外基金净值 T 日披露，单独反映在市值与区间收益中）；老婆账户单列，不计入合计。</div>
+  </div>
+  <div class="panel"><h3>纪律红线（每日复盘必查）</h3><div class="notes"><ol id="rulesRed"></ol></div></div>
+ </div>
+</section>
+
+<section id="returns"><div class="stitle">区间收益 <small>本日 / 本周 · 我的账户与老婆账户分开 · 按现价实时重算</small></div>
+ <div id="retTop" class="ret-top"></div>
+ <div class="tblwrap" style="margin-top:14px"><table id="rettbl"></table></div>
+ <div class="notes" style="margin-top:12px;font-size:11px;color:#64748b">
+  口径：本日=相对上一交易日收盘；本周=相对上周五收盘。
+  收益率为区间价格/净值变动（不含分红再投），按基准日市值加权；已按实际成交价计入期间卖出（清仓/减仓）的已实现盈亏，并留在原策略。
+  时间加权收益率（TWR）把区间按每次买卖切成子区间、只算价格变动再连乘，剔除加减仓时点与规模的干扰；末段用实时行情补到当下。
+  本月/本年因年内加仓倒推、年初份额为估算值，数据不全不准，暂不展示；底层数据仍照常计算存储，2027 年起恢复显示。
+  我的账户含五账户，老婆账户单独列示、不计入合计。
+ </div>
+</section>
+
+<section id="holdings"><div class="stitle">持仓明细 <small><span id="htotalcnt">—</span> 条统一持仓 · 可按策略/账户筛选、点表头排序</small></div>
+ <div class="toolbar">
+  <input id="q" placeholder="搜索代码 / 名称">
+  <select id="fstrat"><option value="">全部策略</option></select>
+  <select id="facct"><option value="">全部账户</option></select>
+  <select id="fasset"><option value="">全部资产分类</option></select>
+  <span class="cnt" id="hcnt"></span>
+ </div>
+ <div class="tblwrap cwrap"><table id="htbl" class="cards">
+  <thead><tr>
+   <th data-k="seq">#</th><th data-k="strategy">策略</th><th data-k="account">账户</th>
+   <th data-k="code">代码</th><th data-k="name">名称</th><th data-k="qty" class="r">数量</th>
+   <th data-k="price" class="r">现价</th><th data-k="navdate" class="r">净值日期</th><th data-k="value" class="r">市值</th><th data-k="weight" class="r">占比</th>
+   <th data-k="pnl" class="r">盈亏</th><th data-k="lastpx" class="r">调仓价</th><th data-k="chg" class="r">涨幅</th><th>备注</th>
+  </tr></thead><tbody id="hbody"></tbody></table></div>
+</section>
+
+<section id="strategy"><div class="stitle">策略配置 <small>按"为什么买"看集中度 · 红线为上限约束</small></div>
+ <div class="sgrid" id="scards"></div>
+ <div class="panel" style="margin-top:16px"><h3>可转债单品种上限校验（每只 ≤ 5%）</h3>
+  <div class="tblwrap cwrap"><table class="cards"><thead><tr><th>代码</th><th>名称</th><th class="r">市值(元)</th><th class="r">占比</th><th class="r">上限</th><th>状态</th></tr></thead><tbody id="cbbody"></tbody></table></div>
+ </div>
+</section>
+
+<section id="family"><div class="stitle">同族汇总 <small>按策略分类 + 资产分类聚合 · 同族合计市值与占比 · 老婆账户单列（不计入合计）</small></div>
+ <div class="tblwrap"><table id="ftbl"></table></div>
+</section>
+
+<section id="rebalance"><div class="stitle">调仓追踪 <small>每个策略分类最近一次调仓 · 按调仓后涨幅降序 · 涨幅随实时行情重算</small></div>
+ <div class="tblwrap"><table id="rebtbl"></table></div>
+ <div class="notes" style="margin-top:8px;font-size:11px;color:#64748b">天数 = 调仓日至今天的自然日数；调仓后涨幅 = 当前价 ÷ 上次调仓价 − 1。调仓价与日期取自交易流水最近一笔（含分红记录），每个策略分类取其最近一次调仓；红涨绿跌。无调仓记录的策略列在末尾。</div>
+</section>
+
+<section id="rules"><div class="stitle">纪律与提醒 <small>启用的规则由自动化任务定期检查</small></div>
+ <div class="tblwrap cwrap"><table id="ruletbl" class="cards"></table></div>
+ <div class="panel" style="margin-top:16px"><h3>数据说明与使用提示</h3><div class="notes"><ol id="notesList"></ol></div></div>
+</section>
+
+<section id="logs"><div class="stitle">交易与日志</div>
+ <div class="two">
+  <div class="panel"><h3>最近 20 笔交易</h3><div class="tblwrap cwrap scroll"><table id="trtbl" class="cards"></table></div></div>
+  <div>
+   <div class="panel"><h3>价格更新日志（最近 10 次）</h3><div class="tblwrap cwrap scroll"><table id="pltbl" class="cards"></table></div></div>
+   <div class="panel" style="margin-top:16px"><h3>市值快照</h3><div class="tblwrap cwrap"><table id="sntbl" class="cards"></table></div></div>
+  </div>
+ </div>
+</section>
+
+<section id="other"><div class="stitle">观察池 / 逻辑卡</div>
+ <div class="two">
+  <div class="panel"><h3>观察池（触发条件满足后建仓）</h3><div class="tblwrap cwrap"><table id="watchtbl" class="cards"></table></div></div>
+  <div class="panel"><h3>逻辑卡（买入假设与证伪信号）</h3><div class="tblwrap cwrap"><table id="logictbl" class="cards"></table></div></div>
+ </div>
+</section>
+
+<footer>本地只读快照 · 未上传任何持仓数据 · 数据以原始 Excel 为准</footer>
+</div>
+<script>
+const D = {"overview": {"accounts": [{"name": "东财账户", "value": 153754.7819}, {"name": "其中：东财场外基金", "value": 5500.3815}, {"name": "雪球", "value": 26608.0705}, {"name": "盈米", "value": 92294.9436}, {"name": "腾讯理财通", "value": 463.9909}, {"name": "养老金", "value": 35270.4007}, {"name": "老婆账户（不计入合计）", "value": 101414.4746}], "total": 309557.6871, "finance_debt": 35000.0, "net_asset": 274557.6871, "rules": ["1. 单票仓位上限 20%，超限必须在当日复盘中说明原因（注意：雪球工银前沿医疗单只已达 20.22%）", "2. 追高检查：现价高于 20 日均价设定幅度时禁止新增买入", "3. 分批建仓：单次加仓不超过计划仓位的 1/3", "4. 逻辑证伪信号命中 → 强制重估，禁止以补仓摊薄成本", "5. 30天规则：买入前写明持有期≥30天，短线仓位单独隔离不超过总资产10%", "6. 红利集中度：盈米账户红利类持仓高度集中，请以统一持仓分类汇总口径核对，确认是主动集中还是配置漂移"], "notes": ["① 东财账户现金管理口径以统一持仓 CASH001 为准；合并市值以 A4 为准（含场内证券+场外基金 C4），随每日价格/净值更新浮动。", "② 161128 标普信息科技LOF 成本价为负（长期分红摊薄），盈亏比例失真，请勿直接据此判断", "③ 东财交易流水 1256 笔已按日期升序导入；「交易理由」「事后评价」留空，请复盘时自行回填", "④ 雪球 17 只基金 + 现金宝按截图原样录入，占比合计 100.00%；易方达全球成长跨页重复仅记一次", "⑤ 华夏北证50(017525/017526)与诺安多策略(320016/023350)疑似 A/C 份额重复，已在备注标注，请核对后合并", "⑥ 雪球/盈米的纳指、标普、科创50等均为场外联接基金，按净值申赎，不适用场内 ETF 溢价率监控", "⑦ 基金市值 = 持有份额 × 最新净值（自动计算，无需手工填账户总额）；总览 E4 为 18 条基金市值自动汇总（含现金宝），盈米按对账单资产净值直接录入", "⑧ 盈米平台对账单截止 2026-10-31；基金按份额×净值自动汇总，现金管理仅引用统一持仓 CASH002 一条，重复行已停用；10 月交易明细保留 3 笔", "⑨ 盈米账户红利类持仓高度集中（易方达红利 + 天弘红利低波）；占比请以统一持仓分类汇总口径为准，请确认是否符合主动配置意图", "⑩ 含姓名/证件号/银行卡尾号的原始提取文本已删除；本工作簿仅含基金与交易字段，请自行妥善保管", "⑪ 东财基金账户 2 只基金（016873 A / 016874 C）市值 6,805.30 元、累计亏损 9,363.17 元，成本由「市值−持仓收益」反推；份额按 12-02 净值反算", "⑫ A/C 重复持仓已有第三例：广发远见智选 016873(A)+016874(C) 同押一只基金，雪球华夏北证50、诺安多策略同样问题，建议逐项合并为 A 类", "⑬ 表结构：视图层（绿标 总览/统一持仓/策略配置/策略×资产分类/合并配置）→ 记录层（灰标 交易流水/观察池/逻辑卡/提醒规则/价格更新日志）→ 源表层（蓝标 持仓台账/东财基金持仓/基金持仓/盈米基金持仓/腾讯理财通持仓，已隐藏）。修改份额或成本请右键工作表标签→取消隐藏", "⑭ 腾讯理财通账户：022525 天弘纳斯达克100指数发起(QDII)D，只记录投入金额 464 元，份额按「金额÷净值」自动折算（当前 248.80 份），净值每日自动拉取；归入「科技」策略、「美股/海外权益」分类", "⑮ 老婆账户持仓单独建页展示（工作表「老婆账户持仓」），其市值仅在上方「账户市值一览」独立成行列示并标注「不计入合计」；该账户（含现金 46,604.38 元）不计入 C6/C9，也不并入「统一持仓」合计。"], "asof": "数据时点：东财（证券 11-19、基金 12-03，合并账户）｜ 雪球 11-30 ｜ 盈米 10-31 ｜ 腾讯理财通 12-01 净值　—— 五账户时点不同，合计为近似值"}, "holdings": [{"seq": 1.0, "strategy": "科技", "asset": "A股个股", "account": "东财", "code": "600584", "name": "长电科技", "qty": 200.0, "price": 49.5, "value": 9900.0, "lastpx": 66.48, "chg": -0.2554, "weight": 0.032, "pnl": -6198.2, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-09-14", "lside": "买入"}, {"seq": 2.0, "strategy": "科技", "asset": "科创基金", "account": "养老金", "code": "022910", "name": "易方达中证科创创业50ETF联接Y", "qty": 3614.91, "price": 0.8259, "value": 2985.5542, "lastpx": 0.8294, "chg": -0.0042, "weight": 0.0096, "pnl": null, "note": "12-25申购3000元，12-28确认份额；申购费1.80", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "2026-12-25", "lside": "买入"}, {"seq": 3.0, "strategy": "科技", "asset": "科创基金", "account": "养老金", "code": "022895", "name": "易方达科创板50ETF联接Y", "qty": 2234.17, "price": 0.9604, "value": 2145.6969, "lastpx": 1.1148, "chg": -0.1385, "weight": 0.0069, "pnl": null, "note": "10-12申购400元，10-13确认", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "2026-10-12", "lside": "买入"}, {"seq": 4.0, "strategy": "科技", "asset": "科创基金", "account": "养老金", "code": "022976", "name": "华安创业板50ETF联接Y", "qty": 1080.9, "price": 1.6231, "value": 1754.4088, "lastpx": 2.2739, "chg": -0.2862, "weight": 0.0057, "pnl": null, "note": "10-12申购500元，10-13确认", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "2026-10-12", "lside": "买入"}, {"seq": 5.0, "strategy": "科技", "asset": "美股/海外权益", "account": "雪球基金", "code": "016532", "name": "嘉实纳斯达克100ETF联接(QDII)", "qty": 706.42, "price": 2.0411, "value": 1441.8739, "lastpx": null, "chg": null, "weight": 0.0047, "pnl": null, "note": "场外联接，无场内溢价率问题", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 6.0, "strategy": "科技", "asset": "美股/海外权益", "account": "东财", "code": "161128", "name": "标普信息科技LOF", "qty": 200.0, "price": 6.518, "value": 1303.6, "lastpx": 7.58, "chg": -0.1401, "weight": 0.0042, "pnl": 1792.6, "note": "成本价为负（分红摊薄），盈亏比例失真", "qtype": "mkt", "mprefix": "sz", "navdate": "", "ldate": "2026-09-30", "lside": "卖出"}, {"seq": 7.0, "strategy": "科技", "asset": "美股/海外权益", "account": "雪球基金", "code": "007721", "name": "天弘标普500(QDII-FOF)", "qty": 478.6, "price": 2.1578, "value": 1032.7231, "lastpx": null, "chg": null, "weight": 0.0033, "pnl": null, "note": "", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 8.0, "strategy": "科技", "asset": "美股/海外权益", "account": "雪球基金", "code": "539001", "name": "建信纳斯达克100指数(QDII)", "qty": 294.78, "price": 3.2279, "value": 951.5204, "lastpx": null, "chg": null, "weight": 0.0031, "pnl": null, "note": "", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 9.0, "strategy": "科技", "asset": "美股/海外权益", "account": "雪球基金", "code": "080006", "name": "长盛环球景气行业大盘精选混合", "qty": 365.19, "price": 1.2907, "value": 471.3507, "lastpx": null, "chg": null, "weight": 0.0015, "pnl": null, "note": "全球混合", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 10.0, "strategy": "科技", "asset": "美股/海外权益", "account": "腾讯理财通", "code": "022525", "name": "天弘纳斯达克100指数发起(QDII)D", "qty": 246.62, "price": 1.8814, "value": 463.9909, "lastpx": 1.8357, "chg": 0.0249, "weight": 0.0015, "pnl": null, "note": "腾讯理财通平台，D 类份额；只填投入金额，份额=金额÷净值自动折算，净值每日更新", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "2026-11-30", "lside": "买入"}, {"seq": 11.0, "strategy": "科技", "asset": "美股/海外权益", "account": "雪球基金", "code": "012920", "name": "易方达全球成长精选混合(QDII)", "qty": 45.67, "price": 3.1627, "value": 144.4405, "lastpx": null, "chg": null, "weight": 0.0005, "pnl": null, "note": "跨页重复显示，仅记一次", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 12.0, "strategy": "科技", "asset": "美股/海外权益", "account": "雪球基金", "code": "019524", "name": "华泰柏瑞纳斯达克100ETF联接(QDII)", "qty": 6.1, "price": 1.5433, "value": 9.4141, "lastpx": null, "chg": null, "weight": 0.0, "pnl": null, "note": "碎仓0.03%，建议清理或加仓", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 13.0, "strategy": "科技", "asset": "美股/海外权益", "account": "雪球基金", "code": "014978", "name": "华安纳斯达克100ETF联接(QDII)", "qty": 1.25, "price": 7.4569, "value": 9.3211, "lastpx": null, "chg": null, "weight": 0.0, "pnl": null, "note": "碎仓0.03%，建议清理或加仓", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 14.0, "strategy": "科技", "asset": "主动基金", "account": "东财", "code": "016873", "name": "广发远见智选混合A", "qty": 4092.1, "price": 0.8154, "value": 3336.6983, "lastpx": null, "chg": null, "weight": 0.0108, "pnl": -7515.3617, "note": "偏股混合，基准中证800成长60%+恒生20%；A类无销售服务费", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "", "lside": ""}, {"seq": 15.0, "strategy": "科技", "asset": "主动基金", "account": "东财", "code": "016874", "name": "广发远见智选混合C", "qty": 2707.65, "price": 0.7991, "value": 2163.6831, "lastpx": null, "chg": null, "weight": 0.007, "pnl": -3152.7269, "note": "与016873为同一只基金C类（销售服务费0.50%/年）；A+C 重复持同一策略", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "", "lside": ""}, {"seq": 16.0, "strategy": "红利", "asset": "红利基金", "account": "养老金", "code": "022980", "name": "天弘中证红利低波动100ETF联接Y", "qty": 10220.98, "price": 1.7581, "value": 17969.5049, "lastpx": null, "chg": null, "weight": 0.058, "pnl": null, "note": "10-20红利再投47.74份；红利低波核心配置", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "", "lside": ""}, {"seq": 17.0, "strategy": "红利", "asset": "红利基金", "account": "养老金", "code": "022925", "name": "易方达中证红利ETF联接Y", "qty": 8234.69, "price": 1.2648, "value": 10415.2359, "lastpx": null, "chg": null, "weight": 0.0336, "pnl": null, "note": "10-21红利再投350.82份", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "", "lside": ""}, {"seq": 18.0, "strategy": "红利", "asset": "红利ETF", "account": "东财", "code": "513530", "name": "港股通红利ETF华泰柏瑞", "qty": 14600.0, "price": 1.53, "value": 22338.0, "lastpx": 1.497, "chg": 0.022, "weight": 0.0722, "pnl": -146.0, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-10-22", "lside": "买入"}, {"seq": 19.0, "strategy": "红利", "asset": "A股个股", "account": "东财", "code": "600674", "name": "川投能源", "qty": 800.0, "price": 18.95, "value": 15160.0, "lastpx": 18.22, "chg": 0.0401, "weight": 0.049, "pnl": 6119.2, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-11-16", "lside": "卖出"}, {"seq": 20.0, "strategy": "资源", "asset": "铜", "account": "东财", "code": "601168", "name": "西部矿业", "qty": 500.0, "price": 25.62, "value": 12810.0, "lastpx": 24.9, "chg": 0.0289, "weight": 0.0414, "pnl": 8877.4, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-12-04", "lside": "买入"}, {"seq": 21.0, "strategy": "资源", "asset": "黄金/商品", "account": "东财", "code": "518850", "name": "黄金ETF华夏", "qty": 1500.0, "price": 7.362, "value": 11043.0, "lastpx": 8.291, "chg": -0.112, "weight": 0.0357, "pnl": -2812.5, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-10-27", "lside": "买入"}, {"seq": 22.0, "strategy": "资源", "asset": "铝", "account": "东财", "code": "600595", "name": "中孚实业", "qty": 700.0, "price": 4.47, "value": 3129.0, "lastpx": 5.96, "chg": -0.25, "weight": 0.0101, "pnl": -314.3, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-09-23", "lside": "买入"}, {"seq": 23.0, "strategy": "微盘股", "asset": "A股指数/量化", "account": "雪球基金", "code": "320016", "name": "诺安多策略混合", "qty": 1125.1, "price": 2.745, "value": 3088.3995, "lastpx": null, "chg": null, "weight": 0.01, "pnl": null, "note": "疑似与023350为同类份额，合计15.33%", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "", "lside": ""}, {"seq": 24.0, "strategy": "微盘股", "asset": "A股指数/量化", "account": "雪球基金", "code": "019918", "name": "招商中证2000指数增强", "qty": 1249.44, "price": 1.4639, "value": 1829.0552, "lastpx": 1.5988, "chg": -0.0844, "weight": 0.0059, "pnl": null, "note": "", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "2026-11-02", "lside": "买入"}, {"seq": 25.0, "strategy": "微盘股", "asset": "A股指数/量化", "account": "雪球基金", "code": "023350", "name": "诺安多策略混合", "qty": 294.25, "price": 2.725, "value": 801.8313, "lastpx": 3.398, "chg": -0.1981, "weight": 0.0026, "pnl": null, "note": "疑似与320016为同类份额，合计15.33%", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "2026-09-03", "lside": "卖出"}, {"seq": 26.0, "strategy": "微盘股", "asset": "A股指数/量化", "account": "雪球基金", "code": "017526", "name": "华夏北证50成份指数", "qty": 1007.96, "price": 0.7339, "value": 739.7418, "lastpx": null, "chg": null, "weight": 0.0024, "pnl": null, "note": "疑似与017525为同一基金A/C份额，合计5.81%", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "", "lside": ""}, {"seq": 27.0, "strategy": "微盘股", "asset": "A股指数/量化", "account": "雪球基金", "code": "017525", "name": "华夏北证50成份指数", "qty": 805.11, "price": 0.7427, "value": 597.9552, "lastpx": 0.8684, "chg": -0.1447, "weight": 0.0019, "pnl": null, "note": "疑似与017526为同一基金A/C份额，合计5.81%", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "2026-11-02", "lside": "买入"}, {"seq": 28.0, "strategy": "可转债", "asset": "兴全可转债混合", "account": "雪球基金", "code": "340001", "name": "兴全可转债混合", "qty": 941.22, "price": 0.9617, "value": 905.1713, "lastpx": null, "chg": null, "weight": 0.0029, "pnl": null, "note": "可转债基金，与东财上银转债叠加", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "", "lside": ""}, {"seq": 29.0, "strategy": "消费", "asset": "家电", "account": "东财", "code": "600690", "name": "海尔智家", "qty": 700.0, "price": 23.52, "value": 16464.0, "lastpx": 23.83, "chg": -0.013, "weight": 0.0532, "pnl": -194.6, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-12-11", "lside": "卖出"}, {"seq": 30.0, "strategy": "消费", "asset": "A股行业主题", "account": "东财", "code": "515650", "name": "消费50ETF富国", "qty": 2500.0, "price": 1.205, "value": 3012.5, "lastpx": 1.216, "chg": -0.009, "weight": 0.0097, "pnl": -32.5, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-12-11", "lside": "买入"}, {"seq": 31.0, "strategy": "医药", "asset": "A股行业主题", "account": "东财", "code": "159883", "name": "医疗器械ETF永赢", "qty": 44000.0, "price": 0.422, "value": 18568.0, "lastpx": 0.456, "chg": -0.0746, "weight": 0.06, "pnl": -2640.0, "note": "", "qtype": "mkt", "mprefix": "sz", "navdate": "", "ldate": "2026-08-20", "lside": "卖出"}, {"seq": 32.0, "strategy": "医药", "asset": "A股行业主题", "account": "雪球基金", "code": "001717", "name": "工银瑞信前沿医疗股票", "qty": 1784.19, "price": 2.923, "value": 5215.1874, "lastpx": null, "chg": null, "weight": 0.0168, "pnl": null, "note": "单只占比20.22%，已超20%纪律红线，需补逻辑卡", "qtype": "fund", "mprefix": "", "navdate": "2026-12-30", "ldate": "", "lside": ""}, {"seq": 33.0, "strategy": "医药", "asset": "A股个股", "account": "东财", "code": "002294", "name": "信立泰", "qty": 400.0, "price": 25.23, "value": 10092.0, "lastpx": 31.7, "chg": -0.2041, "weight": 0.0326, "pnl": -4737.6, "note": "", "qtype": "mkt", "mprefix": "sz", "navdate": "", "ldate": "2026-08-31", "lside": "买入"}, {"seq": 34.0, "strategy": "医药", "asset": "美股/海外权益", "account": "盈米基金", "code": "000369", "name": "广发全球医疗保健(QDII)A", "qty": 782.6, "price": 2.736, "value": 2141.1936, "lastpx": null, "chg": null, "weight": 0.0069, "pnl": null, "note": "全球医疗QDII", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 35.0, "strategy": "波段", "asset": "港股/中概", "account": "东财", "code": "513180", "name": "恒生科技ETF华夏", "qty": 19400.0, "price": 0.439, "value": 8516.6, "lastpx": 0.468, "chg": -0.062, "weight": 0.0275, "pnl": -2793.6, "note": "", "qtype": "mkt", "mprefix": "sh", "navdate": "", "ldate": "2026-11-17", "lside": "买入"}, {"seq": 36.0, "strategy": "波段", "asset": "黄金/商品", "account": "东财", "code": "162411", "name": "华宝油气LOF", "qty": 2400.0, "price": 0.864, "value": 2073.6, "lastpx": 0.811, "chg": 0.0654, "weight": 0.0067, "pnl": 16.8, "note": "", "qtype": "mkt", "mprefix": "sz", "navdate": "", "ldate": "2026-12-16", "lside": "买入"}, {"seq": 37.0, "strategy": "波段", "asset": "A股行业主题", "account": "东财", "code": "159805", "name": "传媒ETF鹏华", "qty": 1000.0, "price": 1.009, "value": 1009.0, "lastpx": 1.043, "chg": -0.0326, "weight": 0.0033, "pnl": -34.0, "note": "", "qtype": "mkt", "mprefix": "sz", "navdate": "", "ldate": "2026-11-19", "lside": "买入"}, {"seq": 38.0, "strategy": "商业航天", "asset": "商业航天", "account": "东财", "code": "300762", "name": "上海瀚讯", "qty": 500.0, "price": 17.65, "value": 8825.0, "lastpx": 27.6, "chg": -0.3605, "weight": 0.0285, "pnl": -8403.5, "note": "", "qtype": "mkt", "mprefix": "sz", "navdate": "", "ldate": "2026-08-24", "lside": "买入"}, {"seq": 39.0, "strategy": "商业航天", "asset": "商业航天", "account": "东财", "code": "159206", "name": "卫星ETF永赢", "qty": 1800.0, "price": 1.017, "value": 1830.6, "lastpx": 1.082, "chg": -0.0601, "weight": 0.0059, "pnl": -117.18, "note": "", "qtype": "mkt", "mprefix": "sz", "navdate": "", "ldate": "2026-12-18", "lside": "买入"}, {"seq": 40.0, "strategy": "债券/固收", "asset": "债券/美元债", "account": "雪球基金", "code": "004419", "name": "汇添富精选美元债债券", "qty": 3361.41, "price": 1.0145, "value": 3410.1504, "lastpx": null, "chg": null, "weight": 0.011, "pnl": null, "note": "", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 41.0, "strategy": "债券/固收", "asset": "债券/美元债", "account": "雪球基金", "code": "007204", "name": "银华美元债精选债券(QDII)", "qty": 3082.62, "price": 1.0619, "value": 3273.4342, "lastpx": null, "chg": null, "weight": 0.0106, "pnl": null, "note": "", "qtype": "fund", "mprefix": "", "navdate": "2026-12-29", "ldate": "", "lside": ""}, {"seq": 42.0, "strategy": "债券/固收", "asset": "债券/美元债", "account": "雪球基金", "code": "100050", "name": "富国全球债券(QDII)", "qty": 1754.69, "price": 1.2421, "value": 2179.5004, "lastpx": null, "chg": null, "weight": 0.007, "pnl": null, "note": "", "qtype": "mkt", "mprefix": "sz", "navdate": "", "ldate": "", "lside": ""}, {"seq": 43.0, "strategy": "现金", "asset": "现金管理", "account": "东财", "code": "CASH001", "name": "东财账户现金", "qty": 90153.75, "price": 1.0, "value": 90153.75, "lastpx": null, "chg": null, "weight": 0.2912, "pnl": null, "note": "东财账户现金余额", "qtype": "cash", "mprefix": "", "navdate": "", "ldate": "", "lside": ""}, {"seq": 44.0, "strategy": "现金", "asset": "现金管理", "account": "盈米基金", "code": "CASH002", "name": "盈米宝资金", "qty": 507.0, "price": 1.0, "value": 507.0, "lastpx": null, "chg": null, "weight": 0.0016, "pnl": null, "note": "盈米宝账户资金余额", "qtype": "cash", "mprefix": "", "navdate": "", "ldate": "", "lside": ""}, {"seq": 45.0, "strategy": "现金", "asset": "现金管理", "account": "雪球基金", "code": "CASH003", "name": "雪球资金", "qty": 655.0, "price": 1.0, "value": 655.0, "lastpx": null, "chg": null, "weight": 0.0021, "pnl": null, "note": "雪球账户资金余额（清零）", "qtype": "cash", "mprefix": "", "navdate": "", "ldate": "", "lside": ""}, {"seq": 46.0, "strategy": "现金", "asset": "现金管理", "account": "工商银行", "code": "CASH004", "name": "工行卡资金", "qty": 0.0, "price": 1.0, "value": 0.0, "lastpx": null, "chg": null, "weight": 0.0, "pnl": null, "note": "工商银行账户资金余额（清零）", "qtype": "cash", "mprefix": "", "navdate": "", "ldate": "", "lside": ""}, {"seq": 47.0, "strategy": "现金", "asset": "现金管理", "account": "养老金", "code": "CASH005", "name": "养老金资金", "qty": 2690.0, "price": 1.0, "value": 2690.0, "lastpx": null, "chg": null, "weight": 0.0087, "pnl": null, "note": "养老金账户资金余额", "qtype": "cash", "mprefix": "", "navdate": "", "ldate": "", "lside": ""}], "wifeRebal": [{"code": "588000", "name": "科创50", "strategy": "成长", "account": "老婆账户", "qty": 6300.0, "price": 1.29, "lastpx": 1.425, "ldate": "2026-11-27", "lside": "卖出"}, {"code": "159316", "name": "港股通创新药ETF易方达", "strategy": "成长", "account": "老婆账户", "qty": 5100.0, "price": 1.01, "lastpx": 1.053, "ldate": "2026-10-15", "lside": "买入"}, {"code": "159549", "name": "红利低波ETF天弘", "strategy": "红利", "account": "老婆账户", "qty": 10800.0, "price": 1.285, "lastpx": 1.192, "ldate": "2026-08-05", "lside": "买入"}, {"code": "513530", "name": "港股红利", "strategy": "红利", "account": "老婆账户", "qty": 2700.0, "price": 1.53, "lastpx": 1.456, "ldate": "2026-12-16", "lside": "买入"}], "strategy": [{"name": "科技", "value": 28114.276, "weight": 0.0908, "count": 15.0, "desc": "美股指数（纳指/标普/信息科技）+ A股科创50/创业板50 + 科技个股（长电科技）；广发远见 A/C 2 只单列「主动基金」，养老金科创50/创业板50联接Y 2 只列「科创基金」", "cap": "0.15", "status": "正常"}, {"name": "红利", "value": 65882.7409, "weight": 0.2128, "count": 4.0, "desc": "川投能源 + 港股通红利ETF + 中证红利 + 红利低波", "cap": "不设上限", "status": "豁免"}, {"name": "资源", "value": 26982.0, "weight": 0.0872, "count": 3.0, "desc": "黄金ETF + 西部矿业 + 中孚实业", "cap": "0.15", "status": "正常"}, {"name": "微盘股", "value": 7056.983, "weight": 0.0228, "count": 5.0, "desc": "中证2000 + 北证50×2 + 诺安多策略×2", "cap": "0.15", "status": "正常"}, {"name": "可转债", "value": 905.1713, "weight": 0.0029, "count": 1.0, "desc": "上银转债 + 兴全可转债", "cap": "单品种≤5%", "status": "见下方单品种校验"}, {"name": "消费", "value": 19476.5, "weight": 0.0629, "count": 2.0, "desc": "海尔智家 + 消费50ETF富国", "cap": "0.15", "status": "正常"}, {"name": "医药", "value": 36016.381, "weight": 0.1163, "count": 4.0, "desc": "工银前沿医疗 + 医疗器械ETF永赢 + 广发全球医疗 + 信立泰", "cap": "0.15", "status": "正常"}, {"name": "波段", "value": 11599.2, "weight": 0.0375, "count": 3.0, "desc": "华宝油气 + 恒生科技 + 传媒ETF", "cap": "0.15", "status": "正常"}, {"name": "商业航天", "value": 10655.6, "weight": 0.0344, "count": 2.0, "desc": "商业航天个股（上海瀚讯 300762，低轨卫星商用化信仰仓，单列为商业航天策略）", "cap": "0.15", "status": "正常"}, {"name": "债券/固收", "value": 8863.0851, "weight": 0.0286, "count": 3.0, "desc": "三只美元债（用户 8 类未含，兜底）", "cap": "0.15", "status": "正常"}, {"name": "现金", "value": 94005.75, "weight": 0.3037, "count": 5.0, "desc": "CASH001/CASH002/CASH003 现金余额（东财/盈米/雪球统一持仓口径）", "cap": "不设上限", "status": "豁免"}], "cb": [{"code": "113042", "name": "上银转债（12-25已清仓）", "value": 0.0, "weight": 0.0, "cap": 0.05, "status": "正常"}, {"code": "340001", "name": "兴全可转债混合", "value": 905.1713, "weight": 0.0029, "cap": 0.05, "status": "正常"}], "family": {"headers": ["策略分类", "资产分类", "同族合计市值(元)", "同族占比", "老婆账户(元)"], "rows": [{"strategy": "科技", "name": "A股个股", "val": 9900.0, "pct": 0.032, "wife": null}, {"strategy": "科技", "name": "主动基金", "val": 5500.3815, "pct": 0.0178, "wife": null}, {"strategy": "科技", "name": "科创基金", "val": 6885.6598, "pct": 0.0222, "wife": null}, {"strategy": "科技", "name": "美股/海外权益", "val": 5828.2347, "pct": 0.0188, "wife": null}, {"strategy": "红利", "name": "红利ETF", "val": 22338.0, "pct": 0.0722, "wife": null}, {"strategy": "红利", "name": "红利基金", "val": 28384.7408, "pct": 0.0917, "wife": 41532.0946}, {"strategy": "红利", "name": "A股个股", "val": 15160.0, "pct": 0.049, "wife": null}, {"strategy": "资源", "name": "铜", "val": 12810.0, "pct": 0.0414, "wife": null}, {"strategy": "资源", "name": "黄金/商品", "val": 11043.0, "pct": 0.0357, "wife": null}, {"strategy": "资源", "name": "铝", "val": 3129.0, "pct": 0.0101, "wife": null}, {"strategy": "微盘股", "name": "A股指数/量化", "val": 7056.983, "pct": 0.0228, "wife": null}, {"strategy": "可转债", "name": "上银转债", "val": 0.0, "pct": 0.0, "wife": null}, {"strategy": "可转债", "name": "兴全可转债混合", "val": 905.1713, "pct": 0.0029, "wife": null}, {"strategy": "消费", "name": "家电", "val": 16464.0, "pct": 0.0532, "wife": null}, {"strategy": "消费", "name": "A股行业主题", "val": 3012.5, "pct": 0.0097, "wife": null}, {"strategy": "医药", "name": "A股行业主题", "val": 23783.1874, "pct": 0.0768, "wife": null}, {"strategy": "医药", "name": "A股个股", "val": 10092.0, "pct": 0.0326, "wife": null}, {"strategy": "医药", "name": "美股/海外权益", "val": 2141.1936, "pct": 0.0069, "wife": null}, {"strategy": "波段", "name": "港股/中概", "val": 8516.6, "pct": 0.0275, "wife": null}, {"strategy": "波段", "name": "A股行业主题", "val": 1009.0, "pct": 0.0033, "wife": null}, {"strategy": "波段", "name": "黄金/商品", "val": 2073.6, "pct": 0.0067, "wife": null}, {"strategy": "商业航天", "name": "商业航天", "val": 10655.6, "pct": 0.0344, "wife": null}, {"strategy": "债券/固收", "name": "债券/美元债", "val": 8863.0851, "pct": 0.0286, "wife": null}, {"strategy": "现金", "name": "现金管理", "val": 94005.75, "pct": 0.3037, "wife": 46604.38}, {"strategy": "现金", "name": "养老现金", "val": 0.0, "pct": 0.0, "wife": null}, {"strategy": "成长", "name": "成长", "val": 0.0, "pct": 0.0, "wife": 13278.0}], "total": {"val": 309557.6871, "pct": 1.0, "wife": 101414.4746}}, "rules": [{"id": "R01", "type": "事件", "desc": "江山股份可转债发行公告", "target": "600389", "cond": "公告发布即提醒", "freq": "事件驱动", "enabled": "是", "last": "待建仓触发点", "status": "正常", "note": ""}, {"id": "R02", "type": "纪律", "desc": "单票仓位上限检查", "target": "全部持仓", "cond": "仓位占比 > 20%", "freq": "每日", "enabled": "是", "last": "超限需当日复盘说明", "status": "正常", "note": ""}, {"id": "R03", "type": "纪律", "desc": "追高买入检查", "target": "全部持仓", "cond": "现价高于20日均价设定幅度", "freq": "事件驱动", "enabled": "是", "last": "买入前校验", "status": "正常", "note": ""}, {"id": "R04", "type": "证伪", "desc": "逻辑卡证伪信号命中", "target": "全部持仓", "cond": "逻辑卡证伪信号列触发", "freq": "每周", "enabled": "是", "last": "命中后强制重估", "status": "正常", "note": ""}, {"id": "R05", "type": "价格", "desc": "目标买价到达提醒", "target": "观察池", "cond": "现价 ≤ 目标买入价", "freq": "每日", "enabled": "是", "last": "结合触发条件判断", "status": "正常", "note": ""}, {"id": "R06", "type": "数据", "desc": "草甘膦/VC价格周度跟踪", "target": "600389", "cond": "价格异动超过阈值", "freq": "每周", "enabled": "是", "last": "行业高频数据", "status": "正常", "note": ""}, {"id": "R07", "type": "纪律", "desc": "雪球单只超限检查", "target": "001717", "cond": "单只占比 > 20%", "freq": "每周", "enabled": "是", "last": "当前20.22%已超限", "status": "正常", "note": ""}, {"id": "R08", "type": "纪律", "desc": "30天持有期检查", "target": "全部持仓", "cond": "买入不足30天卖出需写明理由", "freq": "每周", "enabled": "是", "last": "源自历史行为分析", "status": "正常", "note": ""}, {"id": "R09", "type": "纪律", "desc": "盈米红利集中度检查", "target": "022925/022980", "cond": "红利类占比 > 70%", "freq": "每周", "enabled": "是", "last": "红利类持仓高度集中，需按统一持仓分类汇总口径确认配置意图", "status": "正常", "note": ""}, {"id": "R10", "type": "估值", "desc": "红利ETF股息率排名变化", "target": "红利ETF池", "cond": "排名进入前三", "freq": "每周", "enabled": "否", "last": "按需启用", "status": "正常", "note": ""}, {"id": "R11", "type": "轮动", "desc": "动量池信号翻转", "target": "轮动组合", "cond": "月度信号翻转", "freq": "每月", "enabled": "否", "last": "按需启用", "status": "正常", "note": ""}, {"id": "R12", "type": "纪律", "desc": "策略分类15%上限检查", "target": "除红利/可转债/现金外全部策略", "cond": "组合占比 > 15%", "freq": "每日", "enabled": "是", "last": "策略配置表 F/G 列自动判定；现金豁免", "status": "正常", "note": ""}, {"id": "R13", "type": "纪律", "desc": "可转债单品种5%上限检查", "target": "113042/340001", "cond": "单只占比 > 5%", "freq": "每日", "enabled": "是", "last": "当前上银转债已超限，需复盘", "status": "正常", "note": ""}], "plog": [{"time": "2026-12-30 21:37:55", "ok1": 18.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-29 16:46:14", "ok1": 18.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-26 09:04:39", "ok1": 18.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-25 14:13:37", "ok1": 18.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-19 09:12:16", "ok1": 18.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-14 15:31:47", "ok1": 17.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-14 10:54:28", "ok1": 17.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-14 10:40:30", "ok1": 17.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-12 16:02:50", "ok1": 17.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}, {"time": "2026-12-12 09:13:05", "ok1": 17.0, "fail1": 0.0, "ok2": 2.0, "fail2": 0.0, "ok3": 17.0, "fail3": 0.0, "ok4": 1.0, "fail4": 0.0}], "snap": [{"time": "2026-12-10 15:43:58", "vals": [245486.07, 27129.84, 2689.67, 463.99, 37665.82, 313435.39]}, {"time": "2026-12-11 16:03:50", "vals": [245182.28, 27353.92, 2677.93, 464.01, 37772.57, 313450.72]}, {"time": "2026-12-12 16:02:50", "vals": [245037.29, 27248.79, 2634.11, 464.01, 37809.77, 313193.97]}, {"time": "2026-12-14 15:31:47", "vals": [245253.79, 27248.79, 2634.11, 464.01, 37809.77, 313410.47]}, {"time": "2026-12-19 09:12:16", "vals": [176900.05, 27209.33, 69744.59, 464.0, 32168.31, 306486.28]}, {"time": "2026-12-25 14:13:37", "vals": [241864.24, 27295.04, 2637.24, 464.0, 37604.66, 309865.18]}, {"time": "2026-12-26 09:04:39", "vals": [241696.59, 26938.15, 2651.32, 464.01, 37619.21, 309369.28]}, {"time": "2026-12-29 16:46:14", "vals": [241636.55, 26805.2, 2649.76, 464.01, 37646.32, 309201.83]}, {"time": "2026-12-30 21:37:55", "vals": [241729.03, 26756.07, 2648.19, 463.99, 37960.4, 309557.69]}], "baselines": {"600584": {"code": "600584", "domain": "mine", "strategy": "科技", "qtype": "mkt", "dd": "2026-12-29", "dp": 48.67, "wd": "2026-12-25", "wp": 48.45, "md": "2026-11-30", "mp": 57.84, "yd": "2025-12-31", "yp": 36.63, "ld": "2026-12-30", "lp": 49.5, "qty": null}, "022910": {"code": "022910", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 0.8273, "wd": "2026-12-25", "wp": 0.8294, "md": "2026-11-30", "mp": 0.9875, "yd": "2025-12-31", "yp": 1.0955, "ld": "2026-12-30", "lp": 0.8259, "qty": null}, "022895": {"code": "022895", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 0.9593, "wd": "2026-12-25", "wp": 0.9727, "md": "2026-11-30", "mp": 1.1141, "yd": "2025-12-31", "yp": 1.0384, "ld": "2026-12-30", "lp": 0.9604, "qty": null}, "022976": {"code": "022976", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 1.628, "wd": "2026-12-25", "wp": 1.6176, "md": "2026-11-30", "mp": 1.9111, "yd": "2025-12-31", "yp": 2.4958, "ld": "2026-12-30", "lp": 1.6231, "qty": null}, "016532": {"code": "016532", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 2.0411, "wd": "2026-12-25", "wp": 2.0586, "md": "2026-11-30", "mp": 1.9902, "yd": "2025-12-31", "yp": 1.9233, "ld": "2026-12-29", "lp": 2.0411, "qty": null}, "161128": {"code": "161128", "domain": "mine", "strategy": "科技", "qtype": "mkt", "dd": "2026-12-29", "dp": 6.558, "wd": "2026-12-25", "wp": 6.57, "md": "2026-11-30", "mp": 6.725, "yd": "2025-12-31", "yp": 6.056, "ld": "2026-12-30", "lp": 6.518, "qty": null}, "007721": {"code": "007721", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 2.1578, "wd": "2026-12-25", "wp": 2.1672, "md": "2026-11-30", "mp": 2.144, "yd": "2025-12-31", "yp": 2.0999, "ld": "2026-12-29", "lp": 2.1578, "qty": null}, "539001": {"code": "539001", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 3.2279, "wd": "2026-12-24", "wp": 3.2544, "md": "2026-11-30", "mp": 3.158, "yd": "2025-12-31", "yp": 3.106, "ld": "2026-12-29", "lp": 3.2279, "qty": null}, "080006": {"code": "080006", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 1.2907, "wd": "2026-12-25", "wp": 1.3019, "md": "2026-11-30", "mp": 1.2601, "yd": "2025-12-31", "yp": 1.302, "ld": "2026-12-29", "lp": 1.2907, "qty": null}, "022525": {"code": "022525", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 1.8814, "wd": "2026-12-25", "wp": 1.8974, "md": "2026-11-30", "mp": 1.8357, "yd": "2025-12-31", "yp": 1.802, "ld": "2026-12-29", "lp": 1.8814, "qty": null}, "012920": {"code": "012920", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 3.1627, "wd": "2026-12-25", "wp": 3.17, "md": "2026-11-30", "mp": 3.1071, "yd": "2025-12-31", "yp": 2.5057, "ld": "2026-12-29", "lp": 3.1627, "qty": null}, "019524": {"code": "019524", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 1.5433, "wd": "2026-12-25", "wp": 1.5566, "md": "2026-11-30", "mp": 1.5078, "yd": "2025-12-31", "yp": 1.4751, "ld": "2026-12-29", "lp": 1.5433, "qty": null}, "014978": {"code": "014978", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 7.4569, "wd": "2026-12-25", "wp": 7.5244, "md": "2026-11-30", "mp": 7.2684, "yd": "2025-12-31", "yp": 7.1846, "ld": "2026-12-29", "lp": 7.4569, "qty": null}, "016873": {"code": "016873", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 0.8333, "wd": "2026-12-25", "wp": 0.8117, "md": "2026-11-30", "mp": 1.0196, "yd": "2025-12-31", "yp": 0.9913, "ld": "2026-12-30", "lp": 0.8154, "qty": null}, "016874": {"code": "016874", "domain": "mine", "strategy": "科技", "qtype": "fund", "dd": "2026-12-29", "dp": 0.8165, "wd": "2026-12-25", "wp": 0.7955, "md": "2026-11-30", "mp": 0.9995, "yd": "2025-12-31", "yp": 0.9762, "ld": "2026-12-30", "lp": 0.7991, "qty": null}, "022980": {"code": "022980", "domain": "mine", "strategy": "红利", "qtype": "fund", "dd": "2026-12-29", "dp": 1.7398, "wd": "2026-12-25", "wp": 1.7357, "md": "2026-11-30", "mp": 1.6977, "yd": "2025-12-31", "yp": 1.7345, "ld": "2026-12-30", "lp": 1.7581, "qty": null}, "022925": {"code": "022925", "domain": "mine", "strategy": "红利", "qtype": "fund", "dd": "2026-12-29", "dp": 1.2502, "wd": "2026-12-25", "wp": 1.2468, "md": "2026-11-30", "mp": 1.2203, "yd": "2025-12-31", "yp": 1.2364, "ld": "2026-12-30", "lp": 1.2648, "qty": null}, "513530": {"code": "513530", "domain": "wife", "strategy": "红利", "qtype": "mkt", "dd": "2026-12-29", "dp": 1.512, "wd": "2026-12-25", "wp": 1.504, "md": "2026-11-30", "mp": 1.465, "yd": "2025-12-31", "yp": 1.488, "ld": "2026-12-30", "lp": 1.53, "qty": 2700}, "600674": {"code": "600674", "domain": "mine", "strategy": "红利", "qtype": "mkt", "dd": "2026-12-29", "dp": 18.88, "wd": "2026-12-25", "wp": 18.51, "md": "2026-11-30", "mp": 18.32, "yd": "2025-12-31", "yp": 13.4, "ld": "2026-12-30", "lp": 18.95, "qty": null}, "601168": {"code": "601168", "domain": "mine", "strategy": "资源", "qtype": "mkt", "dd": "2026-12-29", "dp": 25.4, "wd": "2026-12-25", "wp": 25.91, "md": "2026-11-30", "mp": 25.96, "yd": "2025-12-31", "yp": 27.54, "ld": "2026-12-30", "lp": 25.62, "qty": null}, "518850": {"code": "518850", "domain": "mine", "strategy": "资源", "qtype": "mkt", "dd": "2026-12-29", "dp": 7.47, "wd": "2026-12-25", "wp": 7.494, "md": "2026-11-30", "mp": 7.527, "yd": "2025-12-31", "yp": 9.378, "ld": "2026-12-30", "lp": 7.362, "qty": null}, "600595": {"code": "600595", "domain": "mine", "strategy": "资源", "qtype": "mkt", "dd": "2026-12-29", "dp": 4.42, "wd": "2026-12-25", "wp": 4.45, "md": "2026-11-30", "mp": 4.66, "yd": "2025-12-31", "yp": 7.675, "ld": "2026-12-30", "lp": 4.47, "qty": null}, "320016": {"code": "320016", "domain": "mine", "strategy": "微盘股", "qtype": "fund", "dd": "2026-12-29", "dp": 2.814, "wd": "2026-12-25", "wp": 2.798, "md": "2026-11-30", "mp": 2.908, "yd": "2025-12-31", "yp": 3.3, "ld": "2026-12-30", "lp": 2.745, "qty": null}, "019918": {"code": "019918", "domain": "mine", "strategy": "微盘股", "qtype": "fund", "dd": "2026-12-29", "dp": 1.4943, "wd": "2026-12-25", "wp": 1.4827, "md": "2026-11-30", "mp": 1.5745, "yd": "2025-12-31", "yp": 1.7206, "ld": "2026-12-30", "lp": 1.4639, "qty": null}, "023350": {"code": "023350", "domain": "mine", "strategy": "微盘股", "qtype": "fund", "dd": "2026-12-29", "dp": 2.793, "wd": "2026-12-25", "wp": 2.777, "md": "2026-11-30", "mp": 2.887, "yd": "2025-12-31", "yp": 3.288, "ld": "2026-12-30", "lp": 2.725, "qty": null}, "017526": {"code": "017526", "domain": "mine", "strategy": "微盘股", "qtype": "fund", "dd": "2026-12-29", "dp": 0.7443, "wd": "2026-12-25", "wp": 0.7429, "md": "2026-11-30", "mp": 0.857, "yd": "2025-12-31", "yp": 1.3569, "ld": "2026-12-30", "lp": 0.7339, "qty": null}, "017525": {"code": "017525", "domain": "mine", "strategy": "微盘股", "qtype": "fund", "dd": "2026-12-29", "dp": 0.7532, "wd": "2026-12-25", "wp": 0.7518, "md": "2026-11-30", "mp": 0.867, "yd": "2025-12-31", "yp": 1.3691, "ld": "2026-12-30", "lp": 0.7427, "qty": null}, "340001": {"code": "340001", "domain": "mine", "strategy": "可转债", "qtype": "fund", "dd": "2026-12-29", "dp": 0.9547, "wd": "2026-12-25", "wp": 0.9594, "md": "2026-11-30", "mp": 0.9914, "yd": "2025-12-31", "yp": 1.1955, "ld": "2026-12-30", "lp": 0.9617, "qty": null}, "600690": {"code": "600690", "domain": "mine", "strategy": "消费", "qtype": "mkt", "dd": "2026-12-29", "dp": 23.45, "wd": "2026-12-25", "wp": 23.25, "md": "2026-11-30", "mp": 21.9, "yd": "2025-12-31", "yp": 25.216, "ld": "2026-12-30", "lp": 23.52, "qty": null}, "515650": {"code": "515650", "domain": "mine", "strategy": "消费", "qtype": "mkt", "dd": "2026-12-29", "dp": 1.192, "wd": "2026-12-25", "wp": 1.199, "md": "2026-11-30", "mp": 1.145, "yd": "2025-12-31", "yp": 1.181, "ld": "2026-12-30", "lp": 1.205, "qty": null}, "159883": {"code": "159883", "domain": "mine", "strategy": "医药", "qtype": "mkt", "dd": "2026-12-29", "dp": 0.423, "wd": "2026-12-25", "wp": 0.426, "md": "2026-11-30", "mp": 0.428, "yd": "2025-12-31", "yp": 0.487, "ld": "2026-12-30", "lp": 0.422, "qty": null}, "001717": {"code": "001717", "domain": "mine", "strategy": "医药", "qtype": "fund", "dd": "2026-12-29", "dp": 2.914, "wd": "2026-12-25", "wp": 2.939, "md": "2026-11-30", "mp": 3.044, "yd": "2025-12-31", "yp": 3.079, "ld": "2026-12-30", "lp": 2.923, "qty": null}, "002294": {"code": "002294", "domain": "mine", "strategy": "医药", "qtype": "mkt", "dd": "2026-12-29", "dp": 25.39, "wd": "2026-12-25", "wp": 25.54, "md": "2026-11-30", "mp": 26.96, "yd": "2025-12-31", "yp": 49.0, "ld": "2026-12-30", "lp": 25.23, "qty": null}, "000369": {"code": "000369", "domain": "mine", "strategy": "医药", "qtype": "fund", "dd": "2026-12-29", "dp": 2.736, "wd": "2026-12-25", "wp": 2.738, "md": "2026-11-30", "mp": 2.758, "yd": "2025-12-31", "yp": 2.535, "ld": "2026-12-29", "lp": 2.736, "qty": null}, "513180": {"code": "513180", "domain": "mine", "strategy": "波段", "qtype": "mkt", "dd": "2026-12-29", "dp": 0.439, "wd": "2026-12-25", "wp": 0.45, "md": "2026-11-30", "mp": 0.458, "yd": "2025-12-31", "yp": 0.732, "ld": "2026-12-30", "lp": 0.439, "qty": null}, "162411": {"code": "162411", "domain": "mine", "strategy": "波段", "qtype": "mkt", "dd": "2026-12-29", "dp": 0.856, "wd": "2026-12-25", "wp": 0.856, "md": "2026-11-30", "mp": 0.89, "yd": "2025-12-31", "yp": 0.713, "ld": "2026-12-30", "lp": 0.864, "qty": null}, "159805": {"code": "159805", "domain": "mine", "strategy": "波段", "qtype": "mkt", "dd": "2026-12-29", "dp": 1.011, "wd": "2026-12-25", "wp": 1.021, "md": "2026-11-30", "mp": 1.085, "yd": "2025-12-31", "yp": 1.401, "ld": "2026-12-30", "lp": 1.009, "qty": null}, "300762": {"code": "300762", "domain": "mine", "strategy": "商业航天", "qtype": "mkt", "dd": "2026-12-29", "dp": 18.21, "wd": "2026-12-25", "wp": 18.21, "md": "2026-11-30", "mp": 21.2, "yd": "2025-12-31", "yp": 41.68, "ld": "2026-12-30", "lp": 17.65, "qty": null}, "159206": {"code": "159206", "domain": "mine", "strategy": "商业航天", "qtype": "mkt", "dd": "2026-12-29", "dp": 1.041, "wd": "2026-12-25", "wp": 1.036, "md": "2026-11-30", "mp": 1.144, "yd": "2025-12-31", "yp": 1.691, "ld": "2026-12-30", "lp": 1.017, "qty": null}, "004419": {"code": "004419", "domain": "mine", "strategy": "债券/固收", "qtype": "fund", "dd": "2026-12-29", "dp": 1.0145, "wd": "2026-12-25", "wp": 1.0151, "md": "2026-11-30", "mp": 1.0177, "yd": "2025-12-31", "yp": 1.0689, "ld": "2026-12-29", "lp": 1.0145, "qty": null}, "007204": {"code": "007204", "domain": "mine", "strategy": "债券/固收", "qtype": "fund", "dd": "2026-12-29", "dp": 1.0619, "wd": "2026-12-24", "wp": 1.063, "md": "2026-11-30", "mp": 1.0678, "yd": "2025-12-31", "yp": 1.1116, "ld": "2026-12-29", "lp": 1.0619, "qty": null}, "100050": {"code": "100050", "domain": "mine", "strategy": "债券/固收", "qtype": "fund", "dd": "2026-12-15", "dp": 1.2557, "wd": "2026-12-11", "wp": 1.2519, "md": "2026-11-30", "mp": 1.2463, "yd": "2025-12-31", "yp": 1.3054, "ld": "2026-12-15", "lp": 1.2557, "qty": null}, "588000": {"code": "588000", "domain": "wife", "strategy": "成长", "qtype": "mkt", "dd": "2026-12-29", "dp": 1.289, "wd": "2026-12-25", "wp": 1.309, "md": "2026-11-30", "mp": 1.499, "yd": "2025-12-31", "yp": 1.417, "ld": "2026-12-30", "lp": 1.29, "qty": 6300}, "159316": {"code": "159316", "domain": "wife", "strategy": "成长", "qtype": "mkt", "dd": "2026-12-29", "dp": 1.015, "wd": "2026-12-25", "wp": 1.046, "md": "2026-11-30", "mp": 1.029, "yd": "2025-12-31", "yp": 1.257, "ld": "2026-12-30", "lp": 1.01, "qty": 5100}, "159549": {"code": "159549", "domain": "wife", "strategy": "红利", "qtype": "mkt", "dd": "2026-12-29", "dp": 1.272, "wd": "2026-12-25", "wp": 1.267, "md": "2026-11-30", "mp": 1.232, "yd": "2025-12-31", "yp": 1.198, "ld": "2026-12-30", "lp": 1.285, "qty": 10800}, "000999": {"code": "000999", "domain": "wife", "strategy": "红利", "qtype": "mkt", "dd": "2026-12-29", "dp": 27.27, "wd": "2026-12-25", "wp": 27.4, "md": "2026-11-30", "mp": 25.46, "yd": "2025-12-31", "yp": 27.455, "ld": "2026-12-30", "lp": 27.4, "qty": 0}, "002807": {"code": "002807", "domain": "wife", "strategy": "红利", "qtype": "mkt", "dd": "2026-12-29", "dp": 4.36, "wd": "2026-12-25", "wp": 4.3, "md": "2026-11-30", "mp": 4.3, "yd": "2025-12-31", "yp": 3.946, "ld": "2026-12-30", "lp": 4.38, "qty": 770}, "159201": {"code": "159201", "domain": "wife", "strategy": "红利", "qtype": "mkt", "dd": "2026-12-29", "dp": 1.135, "wd": "2026-12-25", "wp": 1.132, "md": "2026-11-30", "mp": 1.127, "yd": "2025-12-31", "yp": 1.215, "ld": "2026-12-30", "lp": 1.154, "qty": 2600}, "008114": {"code": "008114", "domain": "wife", "strategy": "红利", "qtype": "fund", "dd": "2026-12-29", "dp": 1.7387, "wd": "2026-12-25", "wp": 1.7347, "md": "2026-11-30", "mp": 1.6967, "yd": "2025-12-31", "yp": 1.7341, "ld": "2026-12-30", "lp": 1.757, "qty": 9761.01}, "000799": {"code": "000799", "domain": "closed", "strategy": "消费", "qtype": "mkt", "dd": "2026-12-29", "dp": 30.96, "wd": "2026-12-25", "wp": 31.02, "md": "2026-11-30", "mp": 31.04, "yd": "2025-12-31", "yp": 54.28, "ld": "2026-12-30", "lp": 30.83, "qty": null}}, "trades": [{"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 429.91, "baseMv": 3663.0, "rate": 0.1174}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 65.56, "baseMv": 2754.0, "rate": 0.0238}, {"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 1129.55, "baseMv": 3663.0, "rate": 0.3084}, {"domain": "mine", "strategy": "波段", "code": "513180", "name": "恒生科技指数ETF", "period": "本年", "pnl": 13.93, "baseMv": 732.0, "rate": 0.019}, {"domain": "mine", "strategy": "波段", "code": "513180", "name": "恒生科技指数ETF", "period": "本年", "pnl": 40.92, "baseMv": 732.0, "rate": 0.0559}, {"domain": "mine", "strategy": "资源", "code": "518850", "name": "黄金ETF华夏", "period": "本年", "pnl": 202.29, "baseMv": 937.8, "rate": 0.2157}, {"domain": "mine", "strategy": "医药", "code": "002294", "name": "信立泰", "period": "本年", "pnl": 95.5, "baseMv": 4900.0, "rate": 0.0195}, {"domain": "mine", "strategy": "资源", "code": "518850", "name": "黄金ETF华夏", "period": "本年", "pnl": 41.0, "baseMv": 937.8, "rate": 0.0437}, {"domain": "mine", "strategy": "资源", "code": "518850", "name": "黄金ETF华夏", "period": "本年", "pnl": 81.4, "baseMv": 937.8, "rate": 0.0868}, {"domain": "mine", "strategy": "科技", "code": "161128", "name": "标普信息科技LOF", "period": "本年", "pnl": -71.31, "baseMv": 1211.2, "rate": -0.0589}, {"domain": "mine", "strategy": "科技", "code": "161128", "name": "标普信息科技LOF", "period": "本年", "pnl": -14.12, "baseMv": 1211.2, "rate": -0.0117}, {"domain": "mine", "strategy": "科技", "code": "161128", "name": "标普信息科技LOF", "period": "本年", "pnl": 45.07, "baseMv": 1211.2, "rate": 0.0372}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 273.45, "baseMv": 2754.0, "rate": 0.0993}, {"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 1175.53, "baseMv": 3663.0, "rate": 0.3209}, {"domain": "mine", "strategy": "科技", "code": "161128", "name": "标普信息科技LOF", "period": "本年", "pnl": 108.07, "baseMv": 1211.2, "rate": 0.0892}, {"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 1874.17, "baseMv": 3663.0, "rate": 0.5116}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 589.29, "baseMv": 2754.0, "rate": 0.214}, {"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 3095.55, "baseMv": 3663.0, "rate": 0.8451}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 471.35, "baseMv": 2754.0, "rate": 0.1712}, {"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 4897.62, "baseMv": 3663.0, "rate": 1.3371}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 548.32, "baseMv": 2754.0, "rate": 0.1991}, {"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 4450.86, "baseMv": 3663.0, "rate": 1.2151}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 446.37, "baseMv": 2754.0, "rate": 0.1621}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 539.32, "baseMv": 2754.0, "rate": 0.1958}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 539.32, "baseMv": 2754.0, "rate": 0.1958}, {"domain": "mine", "strategy": "波段", "code": "513180", "name": "恒生科技ETF华夏", "period": "本年", "pnl": -1768.58, "baseMv": 7612.8, "rate": -0.2323}, {"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 7026.54, "baseMv": 3663.0, "rate": 1.9182}, {"domain": "mine", "strategy": "医药", "code": "159883", "name": "医疗器械ETF永赢", "period": "本年", "pnl": -252.15, "baseMv": 1704.5, "rate": -0.1479}, {"domain": "mine", "strategy": "资源", "code": "600595", "name": "中孚实业", "period": "本年", "pnl": -2959.65, "baseMv": 13047.5, "rate": -0.2268}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 184.5, "baseMv": 2754.0, "rate": 0.067}, {"domain": "mine", "strategy": "商业航天", "code": "300762", "name": "上海瀚讯", "period": "本年", "pnl": 591.62, "baseMv": 4168.0, "rate": 0.1419}, {"domain": "mine", "strategy": "科技", "code": "600584", "name": "长电科技", "period": "本年", "pnl": 6799.66, "baseMv": 3663.0, "rate": 1.8563}, {"domain": "mine", "strategy": "资源", "code": "600595", "name": "中孚实业", "period": "本年", "pnl": -1291.48, "baseMv": 6140.0, "rate": -0.2103}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50ETF华夏", "period": "本年", "pnl": 1443.93, "baseMv": 3259.1, "rate": 0.443}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 539.32, "baseMv": 2754.0, "rate": 0.1958}, {"domain": "mine", "strategy": "消费", "code": "000799", "name": "酒鬼酒", "period": "本年", "pnl": -1334.05, "baseMv": 5428.0, "rate": -0.2458}, {"domain": "mine", "strategy": "医药", "code": "002294", "name": "信立泰", "period": "本年", "pnl": -1076.92, "baseMv": 4900.0, "rate": -0.2198}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50ETF华夏", "period": "本年", "pnl": 1526.72, "baseMv": 3259.1, "rate": 0.4684}, {"domain": "mine", "strategy": "资源", "code": "600595", "name": "中孚实业", "period": "本年", "pnl": -1019.61, "baseMv": 6140.0, "rate": -0.1661}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50ETF华夏", "period": "本年", "pnl": 1340.44, "baseMv": 3259.1, "rate": 0.4113}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50ETF华夏", "period": "本年", "pnl": 1112.76, "baseMv": 3259.1, "rate": 0.3414}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50ETF华夏", "period": "本年", "pnl": 425.79, "baseMv": 1700.4, "rate": 0.2504}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50ETF华夏", "period": "本年", "pnl": 388.11, "baseMv": 1558.7, "rate": 0.249}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 602.29, "baseMv": 2754.0, "rate": 0.2187}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 932.11, "baseMv": 2754.0, "rate": 0.3385}, {"domain": "mine", "strategy": "消费", "code": "000799", "name": "酒鬼酒", "period": "本年", "pnl": -1307.06, "baseMv": 5428.0, "rate": -0.2408}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50ETF华夏", "period": "本年", "pnl": 421.1, "baseMv": 1558.7, "rate": 0.2702}, {"domain": "mine", "strategy": "资源", "code": "601168", "name": "西部矿业", "period": "本年", "pnl": 1473.84, "baseMv": 2754.0, "rate": 0.5352}, {"domain": "mine", "strategy": "医药", "code": "002294", "name": "信立泰", "period": "本年", "pnl": -1379.76, "baseMv": 4900.0, "rate": -0.2816}, {"domain": "mine", "strategy": "医药", "code": "159883", "name": "医疗器械ETF永赢", "period": "本年", "pnl": -62.09, "baseMv": 974.0, "rate": -0.0637}, {"domain": "mine", "strategy": "资源", "code": "518850", "name": "黄金ETF华夏", "period": "本年", "pnl": -4.99, "baseMv": 937.8, "rate": -0.0053}, {"domain": "mine", "strategy": "微盘股", "code": "023350", "name": "诺安多策略混合", "period": "本年", "pnl": 15.95, "baseMv": 476.76, "rate": 0.0335}, {"domain": "mine", "strategy": "红利", "code": "600674", "name": "川投能源", "period": "本年", "pnl": 757.55, "baseMv": 4020.0, "rate": 0.1884}, {"domain": "mine", "strategy": "科技", "code": "161128", "name": "标普信息科技LOF", "period": "本年", "pnl": 152.32, "baseMv": 605.6, "rate": 0.2515}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50ETF华夏", "period": "本年", "pnl": -350.22, "baseMv": 6518.2, "rate": -0.0537}, {"domain": "mine", "strategy": "红利", "code": "600674", "name": "川投能源", "period": "本年", "pnl": 1438.22, "baseMv": 4020.0, "rate": 0.3578}, {"domain": "wife", "strategy": "成长", "code": "588000", "name": "科创50", "period": "本年", "pnl": 6.4, "baseMv": 1133.6, "rate": 0.0056}, {"domain": "mine", "strategy": "消费", "code": "000799", "name": "酒鬼酒", "period": "本月", "pnl": 311.29, "baseMv": 3104.0, "rate": 0.1003}, {"domain": "mine", "strategy": "消费", "code": "000799", "name": "酒鬼酒", "period": "本年", "pnl": -2012.71, "baseMv": 5428.0, "rate": -0.3708}, {"domain": "mine", "strategy": "消费", "code": "600690", "name": "海尔智家", "period": "本月", "pnl": 186.79, "baseMv": 2190.0, "rate": 0.0853}, {"domain": "mine", "strategy": "消费", "code": "600690", "name": "海尔智家", "period": "本年", "pnl": -144.81, "baseMv": 2521.6, "rate": -0.0574}, {"domain": "wife", "strategy": "红利", "code": "000999", "name": "华润三九", "period": "本月", "pnl": 460.16, "baseMv": 5092.0, "rate": 0.0904}, {"domain": "wife", "strategy": "红利", "code": "000999", "name": "华润三九", "period": "本年", "pnl": 61.16, "baseMv": 5491.0, "rate": 0.0111}], "twr": {"mine|__all__": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "000369", "q": 782.6, "p0": 2.736}, {"code": "001717", "q": 1784.19, "p0": 2.914}, {"code": "002294", "q": 400.0, "p0": 25.39}, {"code": "004419", "q": 3361.41, "p0": 1.0145}, {"code": "007204", "q": 3082.62, "p0": 1.0619}, {"code": "007721", "q": 478.6, "p0": 2.1578}, {"code": "012920", "q": 45.67, "p0": 3.1627}, {"code": "014978", "q": 1.25, "p0": 7.4569}, {"code": "016532", "q": 706.42, "p0": 2.0411}, {"code": "016873", "q": 4092.1, "p0": 0.8333}, {"code": "016874", "q": 2707.65, "p0": 0.8165}, {"code": "017525", "q": 805.11, "p0": 0.7532}, {"code": "017526", "q": 1007.96, "p0": 0.7443}, {"code": "019524", "q": 6.1, "p0": 1.5433}, {"code": "019918", "q": 1249.44, "p0": 1.4943}, {"code": "022525", "q": 246.62, "p0": 1.8814}, {"code": "022895", "q": 2234.17, "p0": 0.9593}, {"code": "022910", "q": 3614.91, "p0": 0.8273}, {"code": "022925", "q": 8234.69, "p0": 1.2502}, {"code": "022976", "q": 1080.9, "p0": 1.628}, {"code": "022980", "q": 10220.98, "p0": 1.7398}, {"code": "023350", "q": 294.25, "p0": 2.793}, {"code": "080006", "q": 365.19, "p0": 1.2907}, {"code": "100050", "q": 1754.69, "p0": 1.2557}, {"code": "159206", "q": 1800.0, "p0": 1.041}, {"code": "159805", "q": 1000.0, "p0": 1.011}, {"code": "159883", "q": 44000.0, "p0": 0.423}, {"code": "161128", "q": 200.0, "p0": 6.558}, {"code": "162411", "q": 2400.0, "p0": 0.856}, {"code": "300762", "q": 500.0, "p0": 18.21}, {"code": "320016", "q": 1125.1, "p0": 2.814}, {"code": "340001", "q": 941.22, "p0": 0.9547}, {"code": "513180", "q": 19400.0, "p0": 0.439}, {"code": "513530", "q": 14600.0, "p0": 1.512}, {"code": "515650", "q": 2500.0, "p0": 1.192}, {"code": "518850", "q": 1500.0, "p0": 7.47}, {"code": "539001", "q": 294.78, "p0": 3.2279}, {"code": "600584", "q": 200.0, "p0": 48.67}, {"code": "600595", "q": 700.0, "p0": 4.42}, {"code": "600674", "q": 800.0, "p0": 18.88}, {"code": "600690", "q": 700.0, "p0": 23.45}, {"code": "601168", "q": 500.0, "p0": 25.4}], "static": 0.0008}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "000369", "q": 782.6, "p0": 2.738}, {"code": "001717", "q": 1784.19, "p0": 2.939}, {"code": "002294", "q": 400.0, "p0": 25.54}, {"code": "004419", "q": 3361.41, "p0": 1.0151}, {"code": "007204", "q": 3082.62, "p0": 1.063}, {"code": "007721", "q": 478.6, "p0": 2.1672}, {"code": "012920", "q": 45.67, "p0": 3.17}, {"code": "014978", "q": 1.25, "p0": 7.5244}, {"code": "016532", "q": 706.42, "p0": 2.0586}, {"code": "016873", "q": 4092.1, "p0": 0.8117}, {"code": "016874", "q": 2707.65, "p0": 0.7955}, {"code": "017525", "q": 805.11, "p0": 0.7518}, {"code": "017526", "q": 1007.96, "p0": 0.7429}, {"code": "019524", "q": 6.1, "p0": 1.5566}, {"code": "019918", "q": 1249.44, "p0": 1.4827}, {"code": "022525", "q": 246.62, "p0": 1.8974}, {"code": "022895", "q": 2234.17, "p0": 0.9727}, {"code": "022910", "q": 3614.91, "p0": 0.8294}, {"code": "022925", "q": 8234.69, "p0": 1.2468}, {"code": "022976", "q": 1080.9, "p0": 1.6176}, {"code": "022980", "q": 10220.98, "p0": 1.7357}, {"code": "023350", "q": 294.25, "p0": 2.777}, {"code": "080006", "q": 365.19, "p0": 1.3019}, {"code": "100050", "q": 1754.69, "p0": 1.2519}, {"code": "159206", "q": 1800.0, "p0": 1.036}, {"code": "159805", "q": 1000.0, "p0": 1.021}, {"code": "159883", "q": 44000.0, "p0": 0.426}, {"code": "161128", "q": 200.0, "p0": 6.57}, {"code": "162411", "q": 2400.0, "p0": 0.856}, {"code": "300762", "q": 500.0, "p0": 18.21}, {"code": "320016", "q": 1125.1, "p0": 2.798}, {"code": "340001", "q": 941.22, "p0": 0.9594}, {"code": "513180", "q": 19400.0, "p0": 0.45}, {"code": "513530", "q": 14600.0, "p0": 1.504}, {"code": "515650", "q": 2500.0, "p0": 1.199}, {"code": "518850", "q": 1500.0, "p0": 7.494}, {"code": "539001", "q": 294.78, "p0": 3.2544}, {"code": "600584", "q": 200.0, "p0": 48.45}, {"code": "600595", "q": 700.0, "p0": 4.45}, {"code": "600674", "q": 800.0, "p0": 18.51}, {"code": "600690", "q": 700.0, "p0": 23.25}, {"code": "601168", "q": 500.0, "p0": 25.91}], "static": 0.0008}, "m": {"chain": 0.9815, "events": 6.0, "tail": [{"code": "000369", "q": 782.6, "p0": 2.738}, {"code": "001717", "q": 1784.19, "p0": 2.939}, {"code": "002294", "q": 400.0, "p0": 25.54}, {"code": "004419", "q": 3361.41, "p0": 1.0151}, {"code": "007204", "q": 3082.62, "p0": 1.063}, {"code": "007721", "q": 478.6, "p0": 2.1672}, {"code": "012920", "q": 45.67, "p0": 3.17}, {"code": "014978", "q": 1.25, "p0": 7.5244}, {"code": "016532", "q": 706.42, "p0": 2.0586}, {"code": "016873", "q": 4092.1, "p0": 0.8117}, {"code": "016874", "q": 2707.65, "p0": 0.7955}, {"code": "017525", "q": 805.11, "p0": 0.7518}, {"code": "017526", "q": 1007.96, "p0": 0.7429}, {"code": "019524", "q": 6.1, "p0": 1.5566}, {"code": "019918", "q": 1249.44, "p0": 1.4827}, {"code": "022525", "q": 246.62, "p0": 1.8974}, {"code": "022895", "q": 2234.17, "p0": 0.9727}, {"code": "022910", "q": 3614.91, "p0": 0.8294}, {"code": "022925", "q": 8234.69, "p0": 1.2468}, {"code": "022976", "q": 1080.9, "p0": 1.6176}, {"code": "022980", "q": 10220.98, "p0": 1.7357}, {"code": "023350", "q": 294.25, "p0": 2.777}, {"code": "080006", "q": 365.19, "p0": 1.3019}, {"code": "100050", "q": 1754.69, "p0": 1.244}, {"code": "159206", "q": 1800.0, "p0": 1.036}, {"code": "159805", "q": 1000.0, "p0": 1.021}, {"code": "159883", "q": 44000.0, "p0": 0.426}, {"code": "161128", "q": 200.0, "p0": 6.57}, {"code": "162411", "q": 2400.0, "p0": 0.856}, {"code": "300762", "q": 500.0, "p0": 18.21}, {"code": "320016", "q": 1125.1, "p0": 2.798}, {"code": "340001", "q": 941.22, "p0": 0.9594}, {"code": "513180", "q": 19400.0, "p0": 0.45}, {"code": "513530", "q": 14600.0, "p0": 1.504}, {"code": "515650", "q": 2500.0, "p0": 1.199}, {"code": "518850", "q": 1500.0, "p0": 7.494}, {"code": "539001", "q": 294.78, "p0": 3.2544}, {"code": "600584", "q": 200.0, "p0": 48.45}, {"code": "600595", "q": 700.0, "p0": 4.45}, {"code": "600674", "q": 800.0, "p0": 18.51}, {"code": "600690", "q": 700.0, "p0": 23.25}, {"code": "601168", "q": 500.0, "p0": 25.91}], "static": -0.0176}, "y": {"chain": 0.8156, "events": 148.0, "tail": [{"code": "000369", "q": 782.6, "p0": 2.738}, {"code": "001717", "q": 1784.19, "p0": 2.939}, {"code": "002294", "q": 400.0, "p0": 25.54}, {"code": "004419", "q": 3361.41, "p0": 1.0151}, {"code": "007204", "q": 3082.62, "p0": 1.063}, {"code": "007721", "q": 478.6, "p0": 2.1672}, {"code": "012920", "q": 45.67, "p0": 3.17}, {"code": "014978", "q": 1.25, "p0": 7.5244}, {"code": "016532", "q": 706.42, "p0": 2.0586}, {"code": "016873", "q": 4092.1, "p0": 0.8117}, {"code": "016874", "q": 2707.65, "p0": 0.7955}, {"code": "017525", "q": 805.11, "p0": 0.7518}, {"code": "017526", "q": 1007.96, "p0": 0.7429}, {"code": "019524", "q": 6.1, "p0": 1.5566}, {"code": "019918", "q": 1249.44, "p0": 1.4827}, {"code": "022525", "q": 246.62, "p0": 1.8974}, {"code": "022895", "q": 2234.17, "p0": 0.9727}, {"code": "022910", "q": 3614.91, "p0": 0.8294}, {"code": "022925", "q": 8234.69, "p0": 1.2468}, {"code": "022976", "q": 1080.9, "p0": 1.6176}, {"code": "022980", "q": 10220.98, "p0": 1.7357}, {"code": "023350", "q": 294.25, "p0": 2.777}, {"code": "080006", "q": 365.19, "p0": 1.3019}, {"code": "100050", "q": 1754.69, "p0": 1.244}, {"code": "159206", "q": 1800.0, "p0": 1.036}, {"code": "159805", "q": 1000.0, "p0": 1.021}, {"code": "159883", "q": 44000.0, "p0": 0.426}, {"code": "161128", "q": 200.0, "p0": 6.57}, {"code": "162411", "q": 2400.0, "p0": 0.856}, {"code": "300762", "q": 500.0, "p0": 18.21}, {"code": "320016", "q": 1125.1, "p0": 2.798}, {"code": "340001", "q": 941.22, "p0": 0.9594}, {"code": "513180", "q": 19400.0, "p0": 0.45}, {"code": "513530", "q": 14600.0, "p0": 1.504}, {"code": "515650", "q": 2500.0, "p0": 1.199}, {"code": "518850", "q": 1500.0, "p0": 7.494}, {"code": "539001", "q": 294.78, "p0": 3.2544}, {"code": "600584", "q": 200.0, "p0": 48.45}, {"code": "600595", "q": 700.0, "p0": 4.45}, {"code": "600674", "q": 800.0, "p0": 18.51}, {"code": "600690", "q": 700.0, "p0": 23.25}, {"code": "601168", "q": 500.0, "p0": 25.91}], "static": -0.1837}}, "mine|债券/固收": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "004419", "q": 3361.41, "p0": 1.0145}, {"code": "007204", "q": 3082.62, "p0": 1.0619}, {"code": "100050", "q": 1754.69, "p0": 1.2557}], "static": 0.0}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "004419", "q": 3361.41, "p0": 1.0151}, {"code": "007204", "q": 3082.62, "p0": 1.063}, {"code": "100050", "q": 1754.69, "p0": 1.2519}], "static": 0.0001}, "m": {"chain": 1.0, "events": 0, "tail": [{"code": "004419", "q": 3361.41, "p0": 1.0177}, {"code": "007204", "q": 3082.62, "p0": 1.0678}, {"code": "100050", "q": 1754.69, "p0": 1.2463}], "static": -0.0014}, "y": {"chain": 1.0, "events": 0, "tail": [{"code": "004419", "q": 3361.41, "p0": 1.0689}, {"code": "007204", "q": 3082.62, "p0": 1.1116}, {"code": "100050", "q": 1754.69, "p0": 1.3054}], "static": -0.0455}}, "mine|医药": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "000369", "q": 782.6, "p0": 2.736}, {"code": "001717", "q": 1784.19, "p0": 2.914}, {"code": "002294", "q": 400.0, "p0": 25.39}, {"code": "159883", "q": 44000.0, "p0": 0.423}], "static": -0.0025}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "000369", "q": 782.6, "p0": 2.738}, {"code": "001717", "q": 1784.19, "p0": 2.939}, {"code": "002294", "q": 400.0, "p0": 25.54}, {"code": "159883", "q": 44000.0, "p0": 0.426}], "static": -0.0091}, "m": {"chain": 1.0, "events": 0, "tail": [{"code": "000369", "q": 782.6, "p0": 2.758}, {"code": "001717", "q": 1784.19, "p0": 3.044}, {"code": "002294", "q": 400.0, "p0": 26.96}, {"code": "159883", "q": 44000.0, "p0": 0.428}], "static": -0.032}, "y": {"chain": 0.8788, "events": 16.0, "tail": [{"code": "000369", "q": 782.6, "p0": 2.609}, {"code": "001717", "q": 1784.19, "p0": 3.298}, {"code": "002294", "q": 400.0, "p0": 31.7}, {"code": "159883", "q": 44000.0, "p0": 0.443}], "static": -0.2106}}, "mine|可转债": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "340001", "q": 941.22, "p0": 0.9547}], "static": 0.0073}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "340001", "q": 941.22, "p0": 0.9594}], "static": 0.0024}, "m": {"chain": 1.0, "events": 0, "tail": [{"code": "340001", "q": 941.22, "p0": 0.9914}], "static": -0.03}, "y": {"chain": 1.0, "events": 0, "tail": [{"code": "340001", "q": 941.22, "p0": 1.1955}], "static": -0.1956}}, "mine|商业航天": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "159206", "q": 1800.0, "p0": 1.041}, {"code": "300762", "q": 500.0, "p0": 18.21}], "static": -0.0294}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "159206", "q": 1800.0, "p0": 1.036}, {"code": "300762", "q": 500.0, "p0": 18.21}], "static": -0.0286}, "m": {"chain": 0.9061, "events": 1.0, "tail": [{"code": "159206", "q": 1800.0, "p0": 1.082}, {"code": "300762", "q": 500.0, "p0": 19.21}], "static": -0.1642}, "y": {"chain": 0.4596, "events": 6.0, "tail": [{"code": "159206", "q": 1800.0, "p0": 1.082}, {"code": "300762", "q": 500.0, "p0": 19.21}], "static": -0.5761}}, "mine|微盘股": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "017525", "q": 805.11, "p0": 0.7532}, {"code": "017526", "q": 1007.96, "p0": 0.7443}, {"code": "019918", "q": 1249.44, "p0": 1.4943}, {"code": "023350", "q": 294.25, "p0": 2.793}, {"code": "320016", "q": 1125.1, "p0": 2.814}], "static": -0.0214}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "017525", "q": 805.11, "p0": 0.7518}, {"code": "017526", "q": 1007.96, "p0": 0.7429}, {"code": "019918", "q": 1249.44, "p0": 1.4827}, {"code": "023350", "q": 294.25, "p0": 2.777}, {"code": "320016", "q": 1125.1, "p0": 2.798}], "static": -0.016}, "m": {"chain": 1.0, "events": 0, "tail": [{"code": "017525", "q": 805.11, "p0": 0.867}, {"code": "017526", "q": 1007.96, "p0": 0.857}, {"code": "019918", "q": 1249.44, "p0": 1.5745}, {"code": "023350", "q": 294.25, "p0": 2.887}, {"code": "320016", "q": 1125.1, "p0": 2.908}], "static": -0.0776}, "y": {"chain": 0.8764, "events": 2.0, "tail": [{"code": "017525", "q": 805.11, "p0": 0.8684}, {"code": "017526", "q": 1007.96, "p0": 0.8585}, {"code": "019918", "q": 1249.44, "p0": 1.5988}, {"code": "023350", "q": 294.25, "p0": 3.092}, {"code": "320016", "q": 1125.1, "p0": 3.113}], "static": -0.2244}}, "mine|成长": {"d": {"chain": 1.0, "events": 0, "tail": [], "static": 0.0}, "w": {"chain": 1.0, "events": 0, "tail": [], "static": 0.0}, "m": {"chain": 1.0, "events": 0, "tail": [], "static": 0.0}, "y": {"chain": 0.6166, "events": 10.0, "tail": [], "static": -0.3834}}, "mine|波段": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "159805", "q": 1000.0, "p0": 1.011}, {"code": "162411", "q": 2400.0, "p0": 0.856}, {"code": "513180", "q": 19400.0, "p0": 0.439}], "static": 0.0015}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "159805", "q": 1000.0, "p0": 1.021}, {"code": "162411", "q": 2400.0, "p0": 0.856}, {"code": "513180", "q": 19400.0, "p0": 0.45}], "static": -0.0175}, "m": {"chain": 0.9639, "events": 1.0, "tail": [{"code": "159805", "q": 1000.0, "p0": 1.053}, {"code": "162411", "q": 2400.0, "p0": 0.811}, {"code": "513180", "q": 19400.0, "p0": 0.444}], "static": -0.0372}, "y": {"chain": 0.5633, "events": 15.0, "tail": [{"code": "159805", "q": 1000.0, "p0": 1.053}, {"code": "162411", "q": 2400.0, "p0": 0.811}, {"code": "513180", "q": 19400.0, "p0": 0.444}], "static": -0.4374}}, "mine|消费": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "515650", "q": 2500.0, "p0": 1.192}, {"code": "600690", "q": 700.0, "p0": 23.45}], "static": 0.0042}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "515650", "q": 2500.0, "p0": 1.199}, {"code": "600690", "q": 700.0, "p0": 23.25}], "static": 0.0106}, "m": {"chain": 1.0989, "events": 2.0, "tail": [{"code": "515650", "q": 2500.0, "p0": 1.216}, {"code": "600690", "q": 700.0, "p0": 23.83}], "static": 0.0853}, "y": {"chain": 0.8896, "events": 10.0, "tail": [{"code": "515650", "q": 2500.0, "p0": 1.216}, {"code": "600690", "q": 700.0, "p0": 23.83}], "static": -0.1214}}, "mine|科技": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "007721", "q": 478.6, "p0": 2.1578}, {"code": "012920", "q": 45.67, "p0": 3.1627}, {"code": "014978", "q": 1.25, "p0": 7.4569}, {"code": "016532", "q": 706.42, "p0": 2.0411}, {"code": "016873", "q": 4092.1, "p0": 0.8333}, {"code": "016874", "q": 2707.65, "p0": 0.8165}, {"code": "019524", "q": 6.1, "p0": 1.5433}, {"code": "022525", "q": 246.62, "p0": 1.8814}, {"code": "022895", "q": 2234.17, "p0": 0.9593}, {"code": "022910", "q": 3614.91, "p0": 0.8273}, {"code": "022976", "q": 1080.9, "p0": 1.628}, {"code": "080006", "q": 365.19, "p0": 1.2907}, {"code": "161128", "q": 200.0, "p0": 6.558}, {"code": "539001", "q": 294.78, "p0": 3.2279}, {"code": "600584", "q": 200.0, "p0": 48.67}], "static": 0.0011}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "007721", "q": 478.6, "p0": 2.1672}, {"code": "012920", "q": 45.67, "p0": 3.17}, {"code": "014978", "q": 1.25, "p0": 7.5244}, {"code": "016532", "q": 706.42, "p0": 2.0586}, {"code": "016873", "q": 4092.1, "p0": 0.8117}, {"code": "016874", "q": 2707.65, "p0": 0.7955}, {"code": "019524", "q": 6.1, "p0": 1.5566}, {"code": "022525", "q": 246.62, "p0": 1.8974}, {"code": "022895", "q": 2234.17, "p0": 0.9727}, {"code": "022910", "q": 3614.91, "p0": 0.8294}, {"code": "022976", "q": 1080.9, "p0": 1.6176}, {"code": "080006", "q": 365.19, "p0": 1.3019}, {"code": "161128", "q": 200.0, "p0": 6.57}, {"code": "539001", "q": 294.78, "p0": 3.2544}, {"code": "600584", "q": 200.0, "p0": 48.45}], "static": 0.0056}, "m": {"chain": 0.8672, "events": 1.0, "tail": [{"code": "007721", "q": 478.6, "p0": 2.1672}, {"code": "012920", "q": 45.67, "p0": 3.17}, {"code": "014978", "q": 1.25, "p0": 7.5244}, {"code": "016532", "q": 706.42, "p0": 2.0586}, {"code": "016873", "q": 4092.1, "p0": 0.8117}, {"code": "016874", "q": 2707.65, "p0": 0.7955}, {"code": "019524", "q": 6.1, "p0": 1.5566}, {"code": "022525", "q": 246.62, "p0": 1.8974}, {"code": "022895", "q": 2234.17, "p0": 0.9727}, {"code": "022910", "q": 3614.91, "p0": 0.8294}, {"code": "022976", "q": 1080.9, "p0": 1.6176}, {"code": "080006", "q": 365.19, "p0": 1.3019}, {"code": "161128", "q": 200.0, "p0": 6.57}, {"code": "539001", "q": 294.78, "p0": 3.2544}, {"code": "600584", "q": 200.0, "p0": 48.45}], "static": -0.128}, "y": {"chain": 1.0612, "events": 24.0, "tail": [{"code": "007721", "q": 478.6, "p0": 2.1672}, {"code": "012920", "q": 45.67, "p0": 3.17}, {"code": "014978", "q": 1.25, "p0": 7.5244}, {"code": "016532", "q": 706.42, "p0": 2.0586}, {"code": "016873", "q": 4092.1, "p0": 0.8117}, {"code": "016874", "q": 2707.65, "p0": 0.7955}, {"code": "019524", "q": 6.1, "p0": 1.5566}, {"code": "022525", "q": 246.62, "p0": 1.8974}, {"code": "022895", "q": 2234.17, "p0": 0.9727}, {"code": "022910", "q": 3614.91, "p0": 0.8294}, {"code": "022976", "q": 1080.9, "p0": 1.6176}, {"code": "080006", "q": 365.19, "p0": 1.3019}, {"code": "161128", "q": 200.0, "p0": 6.57}, {"code": "539001", "q": 294.78, "p0": 3.2544}, {"code": "600584", "q": 200.0, "p0": 48.45}], "static": 0.0672}}, "mine|红利": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "022925", "q": 8234.69, "p0": 1.2502}, {"code": "022980", "q": 10220.98, "p0": 1.7398}, {"code": "513530", "q": 14600.0, "p0": 1.512}, {"code": "600674", "q": 800.0, "p0": 18.88}], "static": 0.0096}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "022925", "q": 8234.69, "p0": 1.2468}, {"code": "022980", "q": 10220.98, "p0": 1.7357}, {"code": "513530", "q": 14600.0, "p0": 1.504}, {"code": "600674", "q": 800.0, "p0": 18.51}], "static": 0.0171}, "m": {"chain": 1.0, "events": 0, "tail": [{"code": "022925", "q": 8234.69, "p0": 1.2203}, {"code": "022980", "q": 10220.98, "p0": 1.6977}, {"code": "513530", "q": 14600.0, "p0": 1.465}, {"code": "600674", "q": 800.0, "p0": 18.32}], "static": 0.0384}, "y": {"chain": 1.0404, "events": 7.0, "tail": [{"code": "022925", "q": 8234.69, "p0": 1.2453}, {"code": "022980", "q": 10220.98, "p0": 1.7335}, {"code": "513530", "q": 14600.0, "p0": 1.52}, {"code": "600674", "q": 800.0, "p0": 18.22}], "static": 0.0588}}, "mine|资源": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "518850", "q": 1500.0, "p0": 7.47}, {"code": "600595", "q": 700.0, "p0": 4.42}, {"code": "601168", "q": 500.0, "p0": 25.4}], "static": -0.0007}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "518850", "q": 1500.0, "p0": 7.494}, {"code": "600595", "q": 700.0, "p0": 4.45}, {"code": "601168", "q": 500.0, "p0": 25.91}], "static": -0.0122}, "m": {"chain": 0.9768, "events": 1.0, "tail": [{"code": "518850", "q": 1500.0, "p0": 7.512}, {"code": "600595", "q": 700.0, "p0": 4.47}, {"code": "601168", "q": 500.0, "p0": 24.9}], "static": -0.0184}, "y": {"chain": 0.9124, "events": 39.0, "tail": [{"code": "518850", "q": 1500.0, "p0": 7.512}, {"code": "600595", "q": 700.0, "p0": 4.47}, {"code": "601168", "q": 500.0, "p0": 24.9}], "static": -0.0831}}, "wife|__all__": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "002807", "q": 770.0, "p0": 4.36}, {"code": "008114", "q": 9761.01, "p0": 1.7387}, {"code": "159201", "q": 2600.0, "p0": 1.135}, {"code": "159316", "q": 5100.0, "p0": 1.015}, {"code": "159549", "q": 10800.0, "p0": 1.272}, {"code": "513530", "q": 2700.0, "p0": 1.512}, {"code": "588000", "q": 6300.0, "p0": 1.289}], "static": 0.0076}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "002807", "q": 770.0, "p0": 4.3}, {"code": "008114", "q": 9761.01, "p0": 1.7347}, {"code": "159201", "q": 2600.0, "p0": 1.132}, {"code": "159316", "q": 5100.0, "p0": 1.046}, {"code": "159549", "q": 10800.0, "p0": 1.267}, {"code": "513530", "q": 2700.0, "p0": 1.504}, {"code": "588000", "q": 6300.0, "p0": 1.309}], "static": 0.0055}, "m": {"chain": 1.0153, "events": 2.0, "tail": [{"code": "002807", "q": 770.0, "p0": 4.28}, {"code": "008114", "q": 9761.01, "p0": 1.7444}, {"code": "159201", "q": 2600.0, "p0": 1.124}, {"code": "159316", "q": 5100.0, "p0": 1.057}, {"code": "159549", "q": 10800.0, "p0": 1.269}, {"code": "513530", "q": 2700.0, "p0": 1.456}, {"code": "588000", "q": 6300.0, "p0": 1.419}], "static": 0.0079}, "y": {"chain": 1.003, "events": 6.0, "tail": [{"code": "002807", "q": 770.0, "p0": 4.28}, {"code": "008114", "q": 9761.01, "p0": 1.7444}, {"code": "159201", "q": 2600.0, "p0": 1.124}, {"code": "159316", "q": 5100.0, "p0": 1.057}, {"code": "159549", "q": 10800.0, "p0": 1.269}, {"code": "513530", "q": 2700.0, "p0": 1.456}, {"code": "588000", "q": 6300.0, "p0": 1.419}], "static": -0.0043}}, "wife|成长": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "159316", "q": 5100.0, "p0": 1.015}, {"code": "588000", "q": 6300.0, "p0": 1.289}], "static": -0.0014}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "159316", "q": 5100.0, "p0": 1.046}, {"code": "588000", "q": 6300.0, "p0": 1.309}], "static": -0.0223}, "m": {"chain": 1.0, "events": 0, "tail": [{"code": "159316", "q": 5100.0, "p0": 1.029}, {"code": "588000", "q": 6300.0, "p0": 1.499}], "static": -0.0962}, "y": {"chain": 0.9437, "events": 2.0, "tail": [{"code": "159316", "q": 5100.0, "p0": 1.006}, {"code": "588000", "q": 6300.0, "p0": 1.425}], "static": -0.1118}}, "wife|红利": {"d": {"chain": 1.0, "events": 0, "tail": [{"code": "002807", "q": 770.0, "p0": 4.36}, {"code": "008114", "q": 9761.01, "p0": 1.7387}, {"code": "159201", "q": 2600.0, "p0": 1.135}, {"code": "159549", "q": 10800.0, "p0": 1.272}, {"code": "513530", "q": 2700.0, "p0": 1.512}], "static": 0.0105}, "w": {"chain": 1.0, "events": 0, "tail": [{"code": "002807", "q": 770.0, "p0": 4.3}, {"code": "008114", "q": 9761.01, "p0": 1.7347}, {"code": "159201", "q": 2600.0, "p0": 1.132}, {"code": "159549", "q": 10800.0, "p0": 1.267}, {"code": "513530", "q": 2700.0, "p0": 1.504}], "static": 0.0147}, "m": {"chain": 1.0287, "events": 2.0, "tail": [{"code": "002807", "q": 770.0, "p0": 4.28}, {"code": "008114", "q": 9761.01, "p0": 1.7444}, {"code": "159201", "q": 2600.0, "p0": 1.124}, {"code": "159549", "q": 10800.0, "p0": 1.269}, {"code": "513530", "q": 2700.0, "p0": 1.456}], "static": 0.045}, "y": {"chain": 1.0145, "events": 4.0, "tail": [{"code": "002807", "q": 770.0, "p0": 4.28}, {"code": "008114", "q": 9761.01, "p0": 1.7444}, {"code": "159201", "q": 2600.0, "p0": 1.124}, {"code": "159549", "q": 10800.0, "p0": 1.269}, {"code": "513530", "q": 2700.0, "p0": 1.456}], "static": 0.0306}}}, "recent": [{"date": "2026-12-25", "code": "022910", "name": "易方达中证科创创业50ETF联接Y", "side": "买入", "price": 0.8294, "qty": 3614.91, "amt": 2998.2064, "reason": "养老金账户申购3000元（12-25申请/12-28确认份额）；12-25净值0.8294折3614.91份，申购费1.80"}, {"date": "2026-12-25", "code": "113042", "name": "上银转债", "side": "卖出", "price": 112.54, "qty": 200.0, "amt": 22508.0, "reason": "清仓上银转债200张@112.540；佣金1.35+其他费用0.90=2.25，净回款22505.75"}, {"date": "2026-12-18", "code": "159206", "name": "卫星ETF永赢", "side": "买入", "price": 1.082, "qty": 1800.0, "amt": 1947.6, "reason": "新建仓卫星ETF永赢1800份@1.082（商业航天主题ETF）"}, {"date": "2026-12-16", "code": "162411", "name": "华宝油气LOF", "side": "买入", "price": 0.811, "qty": 1200.0, "amt": 973.2, "reason": "条件单自动成交1200份@0.811"}, {"date": "2026-12-16", "code": "513530", "name": "港股红利", "side": "买入", "price": 1.456, "qty": 1400.0, "amt": 2038.4, "reason": "老婆账户买入1400份@1.456，成交金额2038.40；截图未列手续费，按0记"}, {"date": "2026-12-14", "code": "000999", "name": "华润三九", "side": "卖出", "price": 27.8, "qty": 200.0, "amt": 5560.0, "reason": "老婆账户清仓200股@27.8；净回款5552.16元（手续费5+印花税2.78+过户费0.06估算）"}, {"date": "2026-12-11", "code": "515650", "name": "消费50ETF富国", "side": "买入", "price": 1.216, "qty": 2500.0, "amt": 3040.0, "reason": "新建仓2500份@1.216；策略分类=消费"}, {"date": "2026-12-11", "code": "600690", "name": "海尔智家", "side": "卖出", "price": 23.83, "qty": 100.0, "amt": 2383.0, "reason": "减仓100股@23.83；净回款2376.79元（手续费5+印花税1.19+过户费0.02估算）"}, {"date": "2026-12-10", "code": "000799", "name": "酒鬼酒", "side": "卖出", "price": 34.22, "qty": 100.0, "amt": 3422.0, "reason": "清仓100股@34.22；净回款3415.29元（佣金4.78+印花税1.71+其他0.22）"}, {"date": "2026-12-04", "code": "601168", "name": "西部矿业", "side": "买入", "price": 24.9, "qty": 100.0, "amt": 2490.0, "reason": "今日增持100股@24.90"}, {"date": "2026-11-30", "code": "022525", "name": "天弘纳斯达克100指数发起(QDII)D", "side": "买入", "price": 1.8357, "qty": 54.48, "amt": 100.0089, "reason": "定投补录"}, {"date": "2026-11-27", "code": "588000", "name": "科创50", "side": "卖出", "price": 1.425, "qty": 800.0, "amt": 1140.0, "reason": "老婆账户历史交易补录"}, {"date": "2026-11-20", "code": "513530", "name": "港股红利", "side": "红利", "price": 0.01, "qty": 1300.0, "amt": 13.0, "reason": "老婆账户历史交易补录"}, {"date": "2026-11-19", "code": "159805", "name": "传媒ETF鹏华", "side": "买入", "price": 1.043, "qty": 1000.0, "amt": 1043.0, "reason": ""}, {"date": "2026-11-17", "code": "513180", "name": "恒生科技ETF华夏", "side": "买入", "price": 0.468, "qty": 2000.0, "amt": 936.0, "reason": ""}, {"date": "2026-11-16", "code": "600674", "name": "川投能源", "side": "卖出", "price": 18.22, "qty": 300.0, "amt": 5466.0, "reason": ""}, {"date": "2026-11-09", "code": "162411", "name": "华宝油气LOF", "side": "买入", "price": 0.903, "qty": 1200.0, "amt": 1083.6, "reason": ""}, {"date": "2026-11-05", "code": "588000", "name": "科创50ETF华夏", "side": "卖出", "price": 1.341, "qty": 4600.0, "amt": 6168.6, "reason": ""}, {"date": "2026-11-04", "code": "113042", "name": "上银转债", "side": "买入", "price": 112.56, "qty": 200.0, "amt": 22512.0, "reason": ""}, {"date": "2026-11-02", "code": "017525", "name": "华夏北证50成份指数A", "side": "买入", "price": 0.8684, "qty": 805.11, "amt": 699.1575, "reason": "微盘股组合历史交易补录"}], "watch": [["600389", "江山股份", "草甘膦景气 + VC添加剂价格弹性", "可转债发行公告发布", "", "", ""]], "logic": [["601168", "西部矿业", "15问+三层透视", "", "", "", "", "", "", ""], ["300762", "上海瀚讯", "15问+三层透视", "", "", "", "", "", "", ""], ["600584", "长电科技", "15问+三层透视", "", "", "", "", "", "", ""], ["600389", "江山股份", "15问+三层透视", "", "", "", "", "", "", ""], ["001717", "工银前沿医疗", "15问+三层透视", "", "", "", "", "", "", ""], ["022980", "天弘红利低波100联接Y", "15问+三层透视", "", "", "", "", "", "", ""]], "gen": "2026-12-30 21:46"};
+const $ = s => document.querySelector(s);
+const money = v => (v===null||v===undefined||v==='') ? '—' : '¥'+Number(v).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num = v => (v===null||v===undefined||v==='') ? '—' : Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const pct = v => (v===null||v===undefined||v==='') ? '—' : (Number(v)*100).toFixed(2)+'%';
+const sign = v => (v===null||v===undefined||v==='') ? '—' : (v>0?'+':'')+Number(v).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cls = v => v>0?'up':(v<0?'down':'');
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+$('#gen').textContent = D.gen;
+$('#asof').textContent = D.overview.asof.slice(0,120);
+
+const ov=D.overview;
+function renderKpi(){
+ const kpis=[
+ {l:'五账户合计',v:money(ov.total),s:'东财+雪球+盈米+理财通+养老金',hot:false},
+ {l:'净资产',v:money(ov.net_asset),s:'合计 − 融资负债',hot:false},
+ {l:'融资负债',v:money(ov.finance_debt),s:'年利率 3.00%，年息 ¥'+Math.round((ov.finance_debt||0)*0.03).toLocaleString('zh-CN'),hot:true},
+ {l:'统一持仓条目',v:D.holdings.length,s:'含 '+D.holdings.filter(h=>h.qtype==='cash').length+' 条现金科目',hot:false},
+ {l:'启用提醒规则',v:D.rules.filter(r=>r.enabled==='是').length+' 条',s:'共 '+D.rules.length+' 条规则',hot:false},
+ ];
+ $('#kpis').innerHTML=kpis.map(k=>`<div class="kpi ${k.hot?'hot':''}"><div class="lbl">${k.l}</div><div class="val">${k.v}</div><div class="sub">${k.s}</div></div>`).join('');
+}
+function renderAcct(){
+ const maxAcct=Math.max(...ov.accounts.filter(a=>a.value>0).map(a=>a.value));
+ $('#acctbars').innerHTML=ov.accounts.map(a=>`<div class="abar"><span class="nm">${esc(a.name)}</span><div class="tr"><div class="fl" style="width:${a.value>0?Math.max(1,a.value/maxAcct*100):0}%"></div></div><span class="vv">${money(a.value)}</span></div>`).join('');
+}
+renderKpi(); renderAcct();
+$('#rulesRed').innerHTML=ov.rules.map(r=>`<li>${esc(r)}</li>`).join('');
+
+const H=D.holdings;
+$('#htotalcnt').textContent=H.length;
+const uniq=k=>[...new Set(H.map(h=>h[k]).filter(Boolean))];
+uniq('strategy').forEach(v=>$('#fstrat').add(new Option(v,v)));
+uniq('account').forEach(v=>$('#facct').add(new Option(v,v)));
+uniq('asset').forEach(v=>$('#fasset').add(new Option(v,v)));
+let sortK='seq',sortDir=1;
+function renderH(){
+ const maxVal=Math.max(...H.map(h=>h.value||0));
+ const q=$('#q').value.trim().toLowerCase(), fs=$('#fstrat').value, fa=$('#facct').value, fe=$('#fasset').value;
+ let rows=H.filter(h=>(!fs||h.strategy===fs)&&(!fa||h.account===fa)&&(!fe||h.asset===fe)&&
+   (!q||(h.code+h.name+h.asset).toLowerCase().includes(q)));
+ rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];if(typeof x==='number'&&typeof y==='number')return (x-y)*sortDir;
+   return String(x||'').localeCompare(String(y||''),'zh-CN')*sortDir;});
+ $('#hcnt').textContent='显示 '+rows.length+' / '+H.length+' 条';
+ $('#hbody').innerHTML=rows.map(h=>{
+  const w=h.value?`<span class="mini" style="width:${Math.max(2,h.value/maxVal*52)}px"></span>`:'';
+  return `<tr>
+   <td class="c-hide" data-l="#">${num(h.seq)}</td><td class="c-hide" data-l="策略"><b>${esc(h.strategy)}</b></td><td data-l="账户">${esc(h.account)}</td>
+   <td class="c-hide" data-l="代码">${esc(h.code)}</td><td class="c-title" data-l="名称">${esc(h.name)}<span class="csub">${esc(h.code)} · ${esc(h.strategy)}</span></td><td class="r" data-l="数量">${num(h.qty)}</td>
+   <td class="r" data-l="现价">${h.price!=null?Number(h.price).toFixed(h.price<10?4:3):'—'}</td>
+   <td class="r c-navd" data-l="净值日期">${h.qtype==='fund'?(h.navdate?esc(h.navdate):'—'):''}</td>
+   <td class="r" data-l="市值">${money(h.value)}${w}</td><td class="r" data-l="占比">${pct(h.weight)}</td>
+   <td class="r ${h.pnl!=null?cls(h.pnl):''}" data-l="盈亏">${h.pnl!=null?sign(h.pnl):'—'}</td>
+   <td class="r" data-l="调仓价">${h.lastpx!=null?Number(h.lastpx).toFixed(3):'—'}</td>
+   <td class="r ${h.chg!=null?cls(h.chg):''}" data-l="涨幅">${h.chg!=null?pct(h.chg):'—'}</td>
+   <td class="c-long" data-l="备注">${esc(h.note)}</td></tr>`}).join('');
+}
+['q','fstrat','facct','fasset'].forEach(id=>$('#'+id).addEventListener('input',renderH));
+document.querySelectorAll('#htbl th[data-k]').forEach(th=>th.onclick=()=>{
+ const k=th.dataset.k; sortDir = (sortK===k)? -sortDir : 1; sortK=k; renderH();
+});
+renderH();
+
+/* ===== 区间收益：本日/本周/本月/本年，我的账户与老婆账户分开 ===== */
+// 本月/本年基数受年内调仓倒推影响、数据不全不准，暂时隐藏；2027 年起改回 true 即恢复显示（底层数据一直在算）。
+const RET_SHOW_FULL = false;
+// 老婆账户标的清单（data_only 的基准表），供收益计算与行情抓取共用
+const WF=Object.values(D.baselines).filter(b=>b.domain==='wife').map(b=>({
+ code:b.code, qtype:b.qtype, mprefix:/^(5|6|9)/.test(b.code)?'sh':'sz', _newprice:null
+}));
+const RKEY={d:'dp',w:'wp',m:'mp',y:'yp'};
+// 统一取价：场内用实时价；基金以基准表最新披露净值 lp（与基准同源、日期对齐）为准，
+// 仅当实时净值日期晚于基准表最新日才用实时价，避免拿旧净值减新基准产生虚假盈亏。
+function curPx(h,b){
+ // 场内：基准表 lp 通常比统一持仓快照更新（快照多为上一交易日收盘），优先用 lp
+ if(b.qtype!=='fund'){
+  if(h._live && h.price>0) return h.price;
+  return b.lp!=null?b.lp:(h.price!=null?h.price:null);
+ }
+ if(h._live && h.price>0) return h.price;   // 本次实时抓到的净值，日期必然最新
+ const ld=(b.ld||'').slice(0,10), nd=(h.navdate||'').slice(0,10);
+ if(nd && ld && nd>ld && h.price>0) return h.price;
+ return b.lp!=null?b.lp:(h.price!=null?h.price:null);
+}
+function retRate(h,k){
+ const b=D.baselines[h.code]; if(!b)return null;
+ const base=b[RKEY[k]], now=curPx(h,b);
+ if(!base||base<=0||now==null||now<=0)return null;
+ return now/base-1;
+}
+function retAgg(rows,acct,strat){
+ // 按基准市值加权：sum(基准日市值×收益率)/sum(基准日市值)
+ const KS=['d','w','m','y'], out={d:null,w:null,m:null,y:null,n:0,val:0};
+ const S={d:0,w:0,m:0,y:0}, B={d:0,w:0,m:0,y:0};
+ rows.forEach(h=>{
+  const val=h.value||0; if(val<=0)return;
+  out.val+=val; out.n++;
+  KS.forEach(k=>{
+   const r=retRate(h,k); if(r==null)return;
+   const bp=(D.baselines[h.code]||{})[RKEY[k]]||0;
+   const baseMv=bp>0?(h.qty||0)*bp:val;   // 基准日市值作权重，避免现价权重偏差
+   S[k]+=baseMv*r; B[k]+=baseMv;
+  });
+ });
+ // 并入区间内已实现收益（清仓/减仓卖出），按策略与账户域归集
+ const P={d:{p:0,b:0},w:{p:0,b:0},m:{p:0,b:0},y:{p:0,b:0}};
+ (D.trades||[]).forEach(t=>{
+  if(acct && t.domain!==acct)return;
+  if(strat && t.strategy!==strat)return;
+  const ki=t.period==='本日'?'d':t.period==='本周'?'w':t.period==='本年'?'y':'m';
+  if(t.rate!=null && t.baseMv>0){P[ki].p+=t.baseMv*t.rate;P[ki].b+=t.baseMv;}
+ });
+ KS.forEach(k=>{
+  if(B[k]>0)out[k]=S[k]/B[k];
+  const t=P[k];
+  if(t.b>0){
+   // 浮动与已实现按各自基准市值合并
+   const tot=B[k]+t.b;
+   out[k]=tot?((out[k]||0)*B[k]+t.p)/tot:null;
+  }
+ });
+ return out;
+}
+function fmtRate(v){
+ if(v==null)return '—';
+ const c=v>0.00005?'up':(v<-0.00005?'down':'');
+ return `<span class="${c}">${v>0?'+':''}${(v*100).toFixed(2)}%</span>`;
+}
+// 时间加权收益率：chain 为区间内已完成子区间的连乘因子，tail 为末段持仓；
+// 末段用实时行情补到当下，避免加减仓时点/规模污染收益率。
+function twrLivePx(acct,code){
+ if(acct==='wife'){ const w=WF.find(x=>x.code===code); return w&&w._newprice!=null?w._newprice:null; }
+ const h=H.find(x=>x.code===code); return h&&h.price!=null?h.price:null;
+}
+function twrRate(acct,st,k){
+ const rec=(D.twr||{})[acct+'|'+st]; if(!rec)return null;
+ const p=rec[k]; if(!p)return null;
+ const chain=(p.chain==null?1:p.chain), tail=p.tail||[];
+ if(!tail.length) return chain-1;   // 已全部卖出，收益已锁定在 chain
+ let num=0,den=0;
+ tail.forEach(x=>{
+  const live=twrLivePx(acct,x.code), px=(live&&live>0)?live:x.p0;
+  num+=x.q*px; den+=x.q*x.p0;
+ });
+ return den>0?chain*(num/den)-1:null;
+}
+function wifeRows(){
+ // 老婆账户不在 holdings：用区间基准的 lp（工作簿最新价）占位，与账户盈亏表同口径
+ const wl=Object.values(D.baselines).filter(b=>b.domain==='wife');
+ return wl.map(b=>{
+   const live=WF.find(x=>x.code===b.code && x._newprice!=null);
+   const px=live?live._newprice:(b.lp||b.mp||b.dp||null);
+   const qty=b.qty||0;
+   return {code:b.code,strategy:b.strategy,price:px,value:qty*px,
+           qty:qty,account:'老婆账户',_live:!!live,
+           navdate:live&&live._navdate?live._navdate:null};
+ });
+}
+function renderReturns(){
+ const mine=H, wf=wifeRows();
+ const mineAgg=retAgg(mine,'mine'), wifeAgg=retAgg(wf,'wife');
+ const anyBase=Object.values(D.baselines)[0]||{};
+ const cell=(l,k,agg,acct,baseTxt)=>`<div class="ret-cell"><div class="l">${l}</div><div class="v">${fmtRate(agg[k])}</div><div class="t">TWR ${fmtRate(twrRate(acct,'__all__',k))}</div><div class="d">${baseTxt}</div></div>`;
+ const card=(title,sub,agg,acct,isWife)=>`<div class="ret-card ${isWife?'wife':''}"><h4>${title}<span>${sub}</span></h4><div class="ret-grid${RET_SHOW_FULL?'':' short'}">
+   ${cell('本日','d',agg,acct,anyBase.dd||'上一交易日')}
+   ${cell('本周','w',agg,acct,anyBase.wd||'上周五')}
+   ${RET_SHOW_FULL?cell('本月','m',agg,acct,anyBase.md||'上月末'):''}
+   ${RET_SHOW_FULL?cell('本年','y',agg,acct,anyBase.yd||'去年末'):''}
+  </div></div>`;
+ $('#retTop').innerHTML=card('我的账户','五账户 · 按市值加权',mineAgg,'mine',false)
+  +card('老婆账户','单独列示 · 不计入合计',wifeAgg,'wife',true);
+ const strats=[...new Set(H.map(h=>h.strategy).filter(Boolean))];
+ const wstrats=[...new Set(wf.map(h=>h.strategy).filter(Boolean))];
+ const extraHead=RET_SHOW_FULL?'<th class="r">本月</th><th class="r">本年</th><th class="r">TWR本月</th><th class="r">TWR本年</th>':'';
+ let html='<thead><tr><th>策略分类</th><th>账户</th><th class="r">市值(元)</th><th class="r">本日</th><th class="r">本周</th><th class="r">TWR本日</th><th class="r">TWR本周</th>'+extraHead+'</tr></thead><tbody>';
+ const row=(acct,label,st,agg)=>`<tr${label==='老婆账户'?' style="background:#faf6ff"':''}><td><b>${st}</b></td><td>${label}</td>`+
+   `<td class="r">${money(agg.val)}</td><td class="r">${fmtRate(agg.d)}</td>`+
+   `<td class="r">${fmtRate(agg.w)}</td>`+
+   `<td class="r">${fmtRate(twrRate(acct,st,'d'))}</td><td class="r">${fmtRate(twrRate(acct,st,'w'))}</td>`+
+   (RET_SHOW_FULL?`<td class="r">${fmtRate(agg.m)}</td><td class="r">${fmtRate(agg.y)}</td>`+
+   `<td class="r">${fmtRate(twrRate(acct,st,'m'))}</td><td class="r">${fmtRate(twrRate(acct,st,'y'))}</td>`:'')+'</tr>';
+ strats.forEach(st=>html+=row('mine','我的账户',st,retAgg(H.filter(h=>h.strategy===st),'mine',st)));
+ wstrats.forEach(st=>html+=row('wife','老婆账户',st,retAgg(wf.filter(h=>h.strategy===st),'wife',st)));
+ html+='</tbody>';
+ $('#rettbl').innerHTML=html;
+}
+renderReturns();
+
+/* ===== 账户当日/本周盈亏额：持仓浮动 + 区间内已实现卖出 ===== */
+// 账户归属映射（与 recalc 的市值分布口径一致）
+function acctRows(name){
+ if(name==='老婆账户'){
+  return Object.values(D.baselines).filter(b=>b.domain==='wife'&&b.qty>0).map(b=>{
+   const live=WF.find(x=>x.code===b.code&&x._newprice!=null);
+   return {code:b.code,qty:b.qty,price:live?live._newprice:b.lp,_live:!!live,
+           navdate:live&&live._navdate?live._navdate:null};
+  });
+ }
+ return H.filter(h=>({'东财账户':['东财'],'雪球':['雪球基金'],'盈米':['盈米基金'],
+   '腾讯理财通':['腾讯理财通'],'养老金':['养老金']}[name]||[]).indexOf(h.account)>=0);
+}
+// 盈亏额与分母（基准市值）一起算：比例 = 盈亏额 ÷ 基准市值，口径同「区间收益」的市值加权收益率
+function acctPnlDetail(name,k){
+ let amt=0, base=0;
+ // 东财/老婆账户当日盈亏对齐券商 App 口径：仅场内标的；场外基金净值披露时点不同，不混入当日盈亏
+ const exclFund=(k==='d'&&(name==='东财账户'||name==='老婆账户'));
+ acctRows(name).forEach(h=>{
+  const b=D.baselines[h.code]; if(!b)return;
+  if(exclFund&&b.qtype==='fund')return;
+  const bp=b[RKEY[k]];
+  const now=curPx(h,b);
+  if(!bp||bp<=0||now==null||now<=0||!h.qty)return;
+  amt+=(h.qty||0)*(now-bp);
+  base+=(h.qty||0)*bp;
+ });
+ // 区间内已实现：交易流水只覆盖东财证券与老婆账户，分别归入对应账户
+ if(name==='东财账户'||name==='老婆账户'){
+  const dom=name==='老婆账户'?'wife':'mine';
+  (D.trades||[]).forEach(t=>{
+   const ki=t.period==='本日'?'d':t.period==='本周'?'w':null;
+   if(ki===k&&t.domain===dom){
+    if(t.pnl)amt+=t.pnl;
+    if(t.baseMv>0)base+=t.baseMv;   // 已卖出部分按卖出时基准市值计入分母
+   }
+  });
+ }
+ return {amt:amt, base:base, rate:base>0?amt/base:null};
+}
+function acctPnl(name,k){return Math.round(acctPnlDetail(name,k).amt*100)/100;}
+function renderAcctPnl(){
+ const names=['东财账户','雪球','盈米','腾讯理财通','养老金','老婆账户'];
+ const amt=x=>Math.round(x.amt*100)/100;
+ // 金额与比例同一行：金额带涨跌色，比例为同色小字
+ const cell=x=>{
+  const v=amt(x), rate=x.base>0?v/x.base:null, c=cls(v);
+  const r=rate==null?'—':(rate>0?'+':'')+(rate*100).toFixed(2)+'%';
+  return `<span class="pv ${c}">${sign(v)}</span><span class="pr ${c}">${r}</span>`;
+ };
+ let html='<thead><tr><th>账户</th><th class="r">市值(元)</th><th class="r">当日盈亏 / 比例</th><th class="r">本周盈亏 / 比例</th></tr></thead><tbody>';
+ names.forEach(n=>{
+  const a=ov.accounts.find(x=>x.name===n||x.name.indexOf(n)>=0);
+  const val=a?a.value:null;
+  html+=`<tr><td class="c-title" data-l="账户">${esc(n)}</td><td class="r" data-l="市值">${money(val)}</td>`+
+   `<td class="r pnl-cell" data-l="当日盈亏">${cell(acctPnlDetail(n,'d'))}</td>`+
+   `<td class="r pnl-cell" data-l="本周盈亏">${cell(acctPnlDetail(n,'w'))}</td></tr>`;
+ });
+ const mine=names.slice(0,5);
+ const sum=k=>mine.reduce((s,n)=>{const x=acctPnlDetail(n,k);s.amt+=x.amt;s.base+=x.base;return s;},{amt:0,base:0});
+ html+=`<tr style="font-weight:700;background:#eef4fa"><td data-l="账户"><b>我的账户合计</b></td>`+
+  `<td class="r" data-l="市值">${money(ov.total)}</td>`+
+  `<td class="r pnl-cell" data-l="当日盈亏">${cell(sum('d'))}</td>`+
+  `<td class="r pnl-cell" data-l="本周盈亏">${cell(sum('w'))}</td></tr></tbody>`;
+ $('#acctpnltbl').innerHTML=html;
+}
+renderAcctPnl();
+
+function renderStrategy(){
+ $('#scards').innerHTML=D.strategy.map(s=>{
+  const isEx=s.cap.indexOf('不设')>=0||s.cap.indexOf('单品种')>=0;
+  const over=s.status==='超限';
+  const w=s.weight||0;
+  const tagCls=over?'cap':(isEx?'warn':'ok');
+  const barCls=over?'over':(isEx?'warn':'');
+  return `<div class="scard ${over?'over':(isEx?'warn':'')}">
+   <h4>${esc(s.name)} <span class="tag ${tagCls}">${esc(s.cap)} · ${esc(s.status)}</span></h4>
+   <div class="big">${money(s.value)}</div>
+   <div class="meta">占全账户 ${pct(s.weight)} · ${num(s.count)} 只标的</div>
+   <div class="pbar"><i class="${barCls}" style="width:${Math.min(100,w/0.25*100)}%"></i></div>
+   <div class="desc">${esc(s.desc)}</div></div>`}).join('');
+ $('#cbbody').innerHTML=D.cb.map(c=>`<tr><td class="c-hide" data-l="代码">${c.code}</td><td class="c-title" data-l="名称">${esc(c.name)}<span class="csub">${c.code}</span></td><td class="r" data-l="市值">${money(c.value)}</td><td class="r" data-l="占比">${pct(c.weight)}</td><td class="r" data-l="上限">${pct(c.cap)}</td><td data-l="状态"><span class="tag ${c.status==='超限'?'cap':'ok'}">${c.status}</span></td></tr>`).join('');
+}
+function renderFamily(){
+ const F=D.family;
+ let html='<thead><tr><th>策略分类</th><th>资产分类</th><th class="r">同族合计(元)</th><th class="r">占比</th><th class="r">老婆账户(元)</th></tr></thead><tbody>';
+ let i=0;
+ while(i<F.rows.length){
+  let j=i; while(j+1<F.rows.length && F.rows[j+1].strategy===F.rows[i].strategy)j++;
+  const span=j-i+1;
+  for(let k=i;k<=j;k++){
+   const r=F.rows[k];
+   html+='<tr>';
+   if(k===i)html+=`<td rowspan="${span}" style="vertical-align:middle;font-weight:700;background:#f8fafc">${esc(r.strategy)}</td>`;
+   // 老婆账户：只在对得上的族显示金额，其余留空（避免整列都是"—"）
+   const wv=(r.wife==null||!r.wife)?'':money(r.wife);
+   html+=`<td>${esc(r.name)}</td><td class="r">${money(r.val)}</td><td class="r">${pct(r.pct)}</td><td class="r" style="color:#7c3aed">${wv}</td></tr>`;
+  }
+  i=j+1;
+ }
+ const t=F.total;
+ html+=`<tr style="font-weight:700;background:#eef4fa"><td colspan="2"><b>合计</b></td><td class="r">${money(t.val)}</td><td class="r">${pct(t.pct)}</td><td class="r" style="color:#7c3aed">${money(t.wife)}</td></tr></tbody>`;
+ $('#ftbl').innerHTML=html;
+}
+function renderRebal(){
+ // 数据源：我的账户(统一持仓 H) + 老婆账户(独立表 D.wifeRebal)，按 策略分类×账户归属 分组
+ // 调仓追踪不展示：波段、债券/固收、现金
+ const EXCL=['波段','债券/固收','现金'];
+ const by={};
+ const add=h=>{
+  if(!(h.lastpx>0)||!h.ldate)return;
+  const st=h.strategy||'未分类';
+  if(EXCL.indexOf(st)>=0)return;
+  const dom=(h.account==='老婆账户')?'wife':'mine';
+  const k=st+'|'+dom;
+  if(!by[k]||h.ldate>by[k].ldate||(h.ldate===by[k].ldate&&h.code>by[k].code))by[k]=h;
+ };
+ (H||[]).forEach(add);
+ (D.wifeRebal||[]).forEach(add);
+ // 策略配置为基准：某策略两域均无记录时补一行占位
+ const names=(D.strategy||[]).map(s=>s.name).filter(n=>n&&EXCL.indexOf(n)<0);
+ const rows=Object.keys(by);
+ names.forEach(n=>{if(!by[n+'|mine']&&!by[n+'|wife'])rows.push(n+'|none');});
+ const t=new Date(), t0=Date.UTC(t.getFullYear(),t.getMonth(),t.getDate());
+ const list=rows.map(k=>{
+  const seg=k.split('|'), dom=seg[seg.length-1], name=seg.slice(0,-1).join('|');
+  const h=by[k]||null;
+  if(!h)return {name,dom:'',h:null,chg:null};
+  const b=(D.baselines||{})[h.code];
+  const px=curPx(h,b||{qtype:'mkt',lp:h.price});
+  const chg=(h.lastpx>0&&px>0)?px/h.lastpx-1:null;
+  const days=Math.round((t0-Date.parse(h.ldate+'T00:00:00Z'))/86400000);
+  return {name,dom,h,px,chg,days};
+ }).sort((a,b)=>{
+  if(a.chg==null)return 1; if(b.chg==null)return -1;
+  return b.chg-a.chg;
+ });
+ let html='<thead><tr><th>策略分类</th><th>账户</th><th>最近调仓标的</th><th>调仓日期</th><th class="r">天数</th><th class="r">调仓价</th><th class="r">现价</th><th class="r">调仓后涨幅</th></tr></thead><tbody>';
+ list.forEach(it=>{
+  const h=it.h;
+  if(!h){
+   html+=`<tr><td class="c-title" data-l="策略分类">${esc(it.name)}</td><td colspan="7" class="c" data-l="最近调仓">暂无调仓记录</td></tr>`;
+   return;
+  }
+  const s=it.chg==null?'—':(it.chg>0?'+':'')+(it.chg*100).toFixed(2)+'%';
+  const pxFmt=v=>(v===null||v===undefined||v==='')?'—':Number(v).toFixed(v<10?4:3);
+  const acc=it.dom==='wife'
+   ? '<span style="color:#7c3aed">老婆账户</span>'
+   : '我的账户<span class="csub">'+esc(h.account||'')+'</span>';
+  html+=`<tr><td class="c-title" data-l="策略分类">${esc(h.strategy||'未分类')}</td>`+
+   `<td data-l="账户">${acc}</td>`+
+   `<td data-l="最近调仓标的">${esc(h.name)}<span class="csub">${esc(h.code)} · ${esc(h.lside||'')}</span></td>`+
+   `<td data-l="调仓日期">${esc(h.ldate)}</td>`+
+   `<td class="r" data-l="天数">${it.days}</td>`+
+   `<td class="r" data-l="调仓价">${pxFmt(h.lastpx)}</td>`+
+   `<td class="r" data-l="现价">${pxFmt(it.px)}</td>`+
+   `<td class="r ${cls(it.chg)}" data-l="调仓后涨幅">${s}</td></tr>`;
+ });
+ $('#rebtbl').innerHTML=html+'</tbody>';
+}
+renderStrategy(); renderFamily(); renderRebal();
+
+(function(){
+ let html='<thead><tr><th>ID</th><th>类型</th><th>规则描述</th><th>适用标的</th><th>阈值/条件</th><th>频率</th><th>启用</th><th>最近触发</th><th>状态</th><th>备注</th></tr></thead><tbody>';
+ D.rules.forEach(r=>{html+=`<tr><td class="c-title" data-l="规则">${esc(r.desc)}<span class="csub">${esc(r.id)} · ${esc(r.type)}</span></td><td class="c-hide" data-l="ID">${esc(r.id)}</td><td class="c-hide" data-l="类型">${esc(r.type)}</td><td data-l="适用标的" class="c-long">${esc(r.target)}</td><td data-l="阈值/条件" class="c-long">${esc(r.cond)}</td><td data-l="频率">${esc(r.freq)}</td><td data-l="启用">${r.enabled==='是'?'<span class="tag ok">是</span>':'—'}</td><td data-l="最近触发">${esc(r.last)}</td><td data-l="状态"><span class="tag ${r.status==='正常'?'ok':'warn'}">${esc(r.status)}</span></td><td class="c-long" data-l="备注">${esc(r.note)}</td></tr>`});
+ $('#ruletbl').innerHTML=html+'</tbody>';
+})();
+$('#notesList').innerHTML=ov.notes.map(n=>`<li>${esc(n)}</li>`).join('');
+
+(function(){
+ let html='<thead><tr><th>日期</th><th>代码</th><th>名称</th><th>方向</th><th class="r">价格</th><th class="r">数量</th><th class="r">金额</th><th>理由</th></tr></thead><tbody>';
+ D.recent.forEach(t=>{html+=`<tr><td class="c-title" data-l="日期">${t.date}<span class="csub">${esc(t.name)} ${esc(t.code)}</span></td><td data-l="代码">${t.code}</td><td class="c-hide" data-l="名称">${esc(t.name)}</td><td data-l="方向"><span class="tag ${t.side==='买入'?'ok':'warn'}">${t.side}</span></td><td class="r" data-l="价格">${num(t.price)}</td><td class="r" data-l="数量">${num(t.qty)}</td><td class="r" data-l="金额">${money(t.amt)}</td><td class="c-long" data-l="理由">${esc(t.reason)}</td></tr>`});
+ $('#trtbl').innerHTML=html+'</tbody>';
+})();
+(function(){
+ let html='<thead><tr><th>时间</th><th class="r">场内</th><th class="r">东财基金</th><th class="r">雪球</th><th class="r">盈米</th></tr></thead><tbody>';
+ const pl=['时间','场内','东财基金','雪球','盈米'];
+ D.plog.forEach(p=>{html+=`<tr><td class="c-title" data-l="时间">${p.time}</td><td class="r" data-l="场内">${p.ok1}/${p.ok1+p.fail1}</td><td class="r" data-l="东财基金">${p.ok2}/${p.ok2+p.fail2}</td><td class="r" data-l="雪球">${p.ok3}/${p.ok3+p.fail3}</td><td class="r" data-l="盈米">${p.ok4}/${p.ok4+p.fail4}</td></tr>`});
+ $('#pltbl').innerHTML=html+'</tbody>';
+})();
+(function(){
+ let html='<thead><tr><th>日期</th><th class="r">东财</th><th class="r">雪球</th><th class="r">盈米</th><th class="r">理财通</th><th class="r">养老金</th><th class="r">合计</th></tr></thead><tbody>';
+ const sl=['东财','雪球','盈米','理财通','养老金','合计'];
+ D.snap.forEach(s=>{html+=`<tr><td class="c-title" data-l="日期">${s.time}</td>`+s.vals.map((v,i)=>`<td class="r" data-l="${sl[i]}">${money(v)}</td>`).join('')+'</tr>'});
+ $('#sntbl').innerHTML=html+'</tbody>';
+})();
+
+(function(){
+ let html='<thead><tr><th>代码</th><th>名称</th><th>关注逻辑</th><th>触发条件</th><th>目标价</th><th>现价</th><th>状态</th></tr></thead><tbody>';
+ const wl=['代码','名称','关注逻辑','触发条件','目标价','现价','状态'];
+ const wlong={2:1,3:1};
+ D.watch.forEach(v=>{html+='<tr>'+v.slice(0,7).map((x,i)=> i===1
+   ? `<td class="c-title" data-l="名称">${esc(x)}<span class="csub">${esc(v[0])}</span></td>`
+   : `<td data-l="${wl[i]}"${i===0?' class="c-hide"':''}${wlong[i]?' class="c-long"':''}>${esc(x)}</td>`).join('')+'</tr>'});
+ $('#watchtbl').innerHTML=html+'</tbody>';
+ html='<thead><tr><th>代码</th><th>名称</th><th>框架</th><th>核心结论</th><th>关键假设</th><th>证伪信号</th><th>估值锚</th><th>复核</th></tr></thead><tbody>';
+ const lg=['代码','名称','框架','核心结论','关键假设','证伪信号','估值锚','复核'];
+ const llong={2:1,3:1,4:1,5:1,6:1,7:1};
+ D.logic.forEach(v=>{html+='<tr>'+v.slice(0,8).map((x,i)=> i===1
+   ? `<td class="c-title" data-l="名称">${esc(x)}<span class="csub">${esc(v[0])}</span></td>`
+   : `<td data-l="${lg[i]}"${i===0?' class="c-hide"':''}${llong[i]?' class="c-long"':''}>${esc(x)}</td>`).join('')+'</tr>'});
+ $('#logictbl').innerHTML=html+'</tbody>';
+})();
+
+const links=[...document.querySelectorAll('nav a')];
+const obs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}})},{rootMargin:'-20% 0px -70% 0px'});
+document.querySelectorAll('section').forEach(s=>obs.observe(s));
+links.forEach(a=>a.onclick=e=>{e.preventDefault();document.querySelector(a.getAttribute('href')).scrollIntoView({behavior:'smooth'})});
+
+/* ===== 打开时自动抓最新行情并本地重算（无需后端、不依赖本地电脑） =====
+   场内：腾讯 qt.gtimg.cn 批量 -> window['v_'+prefix+code]（~分隔，现价 index 3）
+   基金：东财 pingzhongdata 逐只 -> window.Data_netWorthTrend 末项 y（最新已确认净值）
+   我的账户标的来自 H；老婆账户标的来自 D.baselines(domain=wife)，存入 WF 单独重算收益。 */
+function loadScript(src,timeout){
+ return new Promise((res,rej)=>{
+  const s=document.createElement('script'); s.src=src; s.charset='utf-8';
+  let done=false; const t=setTimeout(()=>{if(!done){done=true;rej(new Error('timeout'))}},timeout||12000);
+  s.onload=()=>{if(!done){done=true;clearTimeout(t);res()}};
+  s.onerror=()=>{if(!done){done=true;clearTimeout(t);rej(new Error('load error'))}};
+  (document.head||document.body).appendChild(s);
+ });
+}
+function fetchMkt(){
+ const mk=[...H.filter(h=>h.qtype==='mkt'),...WF.filter(h=>h.qtype==='mkt')];
+ if(!mk.length)return Promise.resolve(0);
+ const q=mk.map(h=>h.mprefix+h.code).join(',');
+ return loadScript('https://qt.gtimg.cn/q='+q).then(()=>{
+  let ok=0;
+  mk.forEach(h=>{
+   const raw=window['v_'+h.mprefix+h.code];
+   if(!raw)return;
+   const p=parseFloat(String(raw).split('~')[3]);
+   if(p>0){ h._newprice=p; ok++; }
+  });
+  return ok;
+ });
+}
+function fetchFunds(){
+ const fs=[...H.filter(h=>h.qtype==='fund'),...WF.filter(h=>h.qtype==='fund')];
+ if(!fs.length)return Promise.resolve(0);
+ let ok=0;
+ // 逐只串行加载：pingzhongdata 用固定全局变量名，必须加载完立即读取
+ return fs.reduce((chain,h)=>chain.then(()=>{
+   return loadScript('https://fund.eastmoney.com/pingzhongdata/'+h.code+'.js?v='+Date.now(),12000)
+    .then(()=>{
+      const arr=window.Data_netWorthTrend;
+      if(Array.isArray(arr)&&arr.length){
+        const last=arr[arr.length-1];
+        const nav=parseFloat(last.y);
+        if(nav>0){ h._newprice=nav;
+          // 时间戳按北京时间(+8)取日期，避免 toISOString 的 UTC 跨日偏差
+          h._navdate=last.x?new Date(last.x+8*3600*1000).toISOString().slice(0,10):'';
+          ok++; }
+      }
+    }).catch(()=>{});
+ }),Promise.resolve()).then(()=>ok);
+}
+function recalc(){
+ // 老婆账户金额为独立表快照，不随本次行情刷新变化；汇总其列值供合计行使用
+ function wifeTotal(){
+  return Math.round(D.family.rows.reduce((a,r)=>a+(r.wife||0),0)*100)/100;
+ }
+ let nOk=0,nFail=0;
+ H.forEach(h=>{
+  if(h._newprice!=null && h.qty){
+   const old=h.price, np=h._newprice;
+   h.value=Math.round(h.qty*np*100)/100;
+   if(h.lastpx>0) h.chg=Math.round((np/h.lastpx-1)*10000)/10000;
+   if(h.pnl!=null && old!=null) h.pnl=Math.round((h.pnl+(np-old)*h.qty)*100)/100;
+   h.price=np;
+   h._live=true;                          // 实时抓到的新价，收益计算应优先采用
+   if(h._navdate) h.navdate=h._navdate;   // 基金：净值日期同步为本次抓到的净值日
+   nOk++;
+  } else if(h.qtype!=='cash'){ nFail++; }
+  delete h._newprice; delete h._navdate;
+ });
+ // 合计 / 净资产
+ const total=Math.round(H.reduce((a,h)=>a+(h.value||0),0)*100)/100;
+ ov.total=total; ov.net_asset=Math.round((total-(ov.finance_debt||0))*100)/100;
+ H.forEach(h=>h.weight=total?(h.value||0)/total:0);
+ // 账户市值分布：前5个真实账户从 holdings 汇总；"其中东财场外基金"取东财基金子集；老婆账户为固定参照，不动
+ const acctMap={'东财账户':['东财'],'雪球':['雪球基金'],'盈米':['盈米基金'],'腾讯理财通':['腾讯理财通'],'养老金':['养老金']};
+ ov.accounts.forEach(a=>{
+   if(acctMap[a.name]){
+     a.value=Math.round(H.filter(h=>acctMap[a.name].indexOf(h.account)>=0).reduce((s,h)=>s+(h.value||0),0)*100)/100;
+   } else if(a.name==='其中：东财场外基金'){
+     a.value=Math.round(H.filter(h=>h.account==='东财'&&h.qtype==='fund').reduce((s,h)=>s+(h.value||0),0)*100)/100;
+   }
+ });
+ // 策略卡
+ D.strategy.forEach(s=>{
+   const rows=H.filter(h=>h.strategy===s.name);
+   s.value=Math.round(rows.reduce((a,h)=>a+(h.value||0),0)*100)/100;
+   s.count=rows.length; s.weight=total?s.value/total:0;
+ });
+ // 同族汇总：按 (归集策略,资产分类) 聚合族首行；用 holdings 的 strategy+asset 重算
+ D.family.rows.forEach(r=>{
+   const rows=H.filter(h=>h.strategy===r.strategy&&h.asset===r.name);
+   r.val=Math.round(rows.reduce((a,h)=>a+(h.value||0),0)*100)/100;
+   r.pct=total?r.val/total:0;
+ });
+ D.family.total={val:total,pct:1,wife:wifeTotal()};
+ return {ok:nOk,fail:nFail,total};
+}
+function refreshAll(){
+ renderKpi(); renderAcct(); renderH(); renderReturns(); renderAcctPnl(); renderStrategy(); renderFamily(); renderRebal();
+}
+function setStatus(txt,cls){
+ const el=$('#liveStatus'); if(!el)return;
+ el.textContent=txt;
+ el.style.color=cls==='ok'?'#8ee6a8':(cls==='warn'?'#fcd34d':'#9db8d2');
+ el.style.fontWeight=cls==='ok'?'600':'400';
+}
+Promise.all([fetchMkt().catch(()=>0),fetchFunds().catch(()=>0)]).then(([m,f])=>{
+ const r=recalc(); refreshAll();
+ const d=new Date();
+ const mAll=H.filter(h=>h.qtype==='mkt').length+WF.filter(h=>h.qtype==='mkt').length;
+ const fAll=H.filter(h=>h.qtype==='fund').length+WF.filter(h=>h.qtype==='fund').length;
+ setStatus('行情已刷新 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · 场内'+m+'/'+mAll+' · 基金'+f+'/'+fAll+' · 合计 ¥'+r.total.toLocaleString('zh-CN',{minimumFractionDigits:2}),'ok');
+}).catch(()=>{ setStatus('行情刷新失败，显示快照数据','warn'); });
+</script>
+</body>
+</html>
